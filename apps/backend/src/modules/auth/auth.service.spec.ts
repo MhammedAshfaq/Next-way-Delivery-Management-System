@@ -11,6 +11,8 @@ import { SecurityCryptoService } from './security-crypto.service';
 describe('AuthService', () => {
   const repository = {
     findLoginUser: jest.fn(),
+    findCurrentUser: jest.fn(),
+    updateCurrentUser: jest.fn(),
     findEligiblePasswordResetUser: jest.fn(),
     findUserByValidResetToken: jest.fn(),
     completePasswordReset: jest.fn(),
@@ -80,6 +82,30 @@ describe('AuthService', () => {
         eventType: 'auth.login.succeeded',
       }),
     );
+  });
+
+  it('updates the theme of the current user', async () => {
+    const user = { username: 'admin', firstName: 'Ops', lastName: 'Admin', theme: 'DARK' };
+    repository.updateCurrentUser.mockResolvedValue(user);
+    await expect(
+      auth.updateCurrentUser({ theme: 'DARK' }, { userId: 'user-id' }),
+    ).resolves.toEqual(user);
+    expect(repository.updateCurrentUser).toHaveBeenCalledWith('user-id', { theme: 'DARK' });
+
+    repository.updateCurrentUser.mockResolvedValue(null);
+    await expect(
+      auth.updateCurrentUser({ theme: 'DARK' }, { userId: 'user-id' }),
+    ).rejects.toThrow('User not found');
+  });
+
+  it('returns only the names and theme of the current user', async () => {
+    const user = { username: 'admin', firstName: 'Ops', lastName: 'Admin', theme: 'LIGHT' };
+    repository.findCurrentUser.mockResolvedValue({ ...user, passwordHash: 'stored-hash' });
+    await expect(auth.getCurrentUser({ userId: 'user-id' })).resolves.toEqual(user);
+    expect(repository.findCurrentUser).toHaveBeenCalledWith('user-id');
+
+    repository.findCurrentUser.mockResolvedValue(null);
+    await expect(auth.getCurrentUser({ userId: 'user-id' })).rejects.toThrow('User not found');
   });
 
   it('does not issue tokens when the password is invalid', async () => {

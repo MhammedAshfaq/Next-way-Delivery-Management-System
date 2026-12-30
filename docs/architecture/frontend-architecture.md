@@ -11,10 +11,10 @@ All paths are under `apps/frontend/src`.
 | `app` | Router, Redux store, signed-in frame, and error pages; the only folder that connects features |
 | `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `TextField`, `PasswordField`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `ConfirmDialog` |
 | `components/brand` | `Logo` and the `DeliveryRoute` drawing |
-| `components/layout` | `AuthLayout` for signed-out pages, `MenuItem` for the signed-in menu, and `StatusScreen` for full-page states |
+| `components/layout` | `AuthLayout` for signed-out pages, `Navbar`, `MenuItem`, and `SidebarResizer` for signed-in pages, and `StatusScreen` for full-page states |
 | `features/<feature>` | Pages, components, API calls, and state that belong to one feature |
 | `hooks` | Shared hooks, including `useForm` |
-| `lib` | `api-client.ts`, the only code that calls `fetch` |
+| `lib` | `api-client.ts`, the only code that calls `fetch`, and `theme.ts`, which applies light or dark mode |
 | `config` | Route paths |
 
 `components`, `hooks`, and `lib` never import from `features`. Move a component from a feature to `components` when a second feature needs it.
@@ -29,11 +29,15 @@ All paths are under `apps/frontend/src`.
 | `/settings` | Opens `/settings/passkeys` |
 | `/account/passkeys`, `/account/change-password` | Old addresses; they open the same page in settings |
 
-Signed-in pages share one menu in `app/AppLayout.tsx`: on the left from 768 px wide, and a bar at the bottom on smaller screens. Account pages are sections of `features/settings/SettingsLayout.tsx`.
+Signed-in pages share one navbar and one menu in `app/AppLayout.tsx`. The menu is on the left from 768 px wide, and a bar at the bottom on smaller screens. The navbar shows the page name, or the logo on small screens, and in the right corner a light or dark mode button and the user's first and last name.
+
+Users can drag the left menu's right edge to resize it, or focus the edge and use the arrow keys. A narrow menu, or the button in the navbar, shows icons only. `useSidebar` keeps the choice in `localStorage`, so it belongs to the browser and not to the account.
+
+Account pages are sections of `features/settings/SettingsLayout.tsx`.
 
 Signing out from the menu asks first. Use `ConfirmDialog` for actions that are easy to start by mistake or hard to undo, not for every form.
 
-Every role uses the same sign-in page. The API does not yet have an endpoint that returns the signed-in user's name, roles, and permissions, so the app cannot show them or adapt its menu to a role.
+Every role uses the same sign-in page. `GET /auth/me` returns the signed-in user's names and theme. The API does not yet return their roles and permissions, so the app cannot adapt its menu to a role.
 
 ## Session
 
@@ -45,7 +49,8 @@ Every role uses the same sign-in page. The API does not yet have an endpoint tha
 
 ## Look and motion
 
-- Theme colors are named in `style.css`. Navy (`ink`) frames the app; high-visibility orange (`signal`) marks the main action and the active route. Use the names, not raw colors.
+- Theme colors are named in `style.css`. Navy (`frame`) frames the app; high-visibility orange (`signal`) marks the main action and the active route. Use the names, not raw colors.
+- Users choose light or dark mode, saved as `theme` on their account by `PATCH /auth/me`. `data-theme` on `<html>` gives the color names dark values. `ink` is for text and turns white in dark mode, so use `frame` for navy backgrounds. The browser also keeps the last theme, so a reload does not flash light.
 - The parcel drawing follows NEXTWAY's journey: collection, sorting hub, delivery.
 - Signed-out pages show one form on a dark glass card. The `theme-night` class in `style.css` gives the color names dark values, so the same components work on both.
 - Animations are short, CSS only, and never delay a request or a click. They are turned off for users who prefer reduced motion. The city is the only exception to CSS.
@@ -70,5 +75,5 @@ Why it exists and what it costs is in [ADR-0006](../adr/0006-live-city-behind-si
 
 1. Create the page in `features/<feature>/pages`, built from `components/ui`.
 2. Put its API calls in `features/<feature>/api` and check the response shape.
-3. Add the path to `config/routes.ts`, the route to `app/router.tsx`, and a `MenuLink` to `app/AppLayout.tsx`. A new settings page goes in `SECTIONS` in `SettingsLayout.tsx` instead.
+3. Add the path to `config/routes.ts`, the route to `app/router.tsx` with the page name for the navbar in `handle.title`, and a `MenuLink` to `app/AppLayout.tsx`. A new settings page goes in `SECTIONS` in `SettingsLayout.tsx` instead.
 4. Cover the user's flow in `tests/e2e`.

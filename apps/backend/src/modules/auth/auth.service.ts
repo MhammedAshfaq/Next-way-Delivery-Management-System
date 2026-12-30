@@ -2,6 +2,7 @@ import {
   HttpException,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -11,8 +12,10 @@ import { ERROR_MESSAGES } from "../../common/constants/messages.constants";
 import { AuthRepository } from "../../db/auth/auth.repository";
 import { MailerService } from "../../mailer/mailer.service";
 import {
+  getCurrentUserTransformer,
   loginTransformer,
   refreshTransformer,
+  updateCurrentUserTransformer,
 } from "../../transformers/auth/auth.transformer";
 import { AccessTokenClaims } from "../../types/auth/auth.types";
 import {
@@ -36,6 +39,8 @@ import { LoginDto } from "./dto/request/login.dto";
 import { LogoutDto } from "./dto/request/logout.dto";
 import { RefreshTokenDto } from "./dto/request/refresh-token.dto";
 import { ResetPasswordDto } from "./dto/request/reset-password.dto";
+import { UpdateCurrentUserDto } from "./dto/request/update-current-user.dto";
+import { CurrentUserResponseDto } from "./dto/response/current-user-response.dto";
 import { TokenResponseDto } from "./dto/response/token-response.dto";
 import { PasswordHasher } from "./password-hasher.service";
 import { SecurityCryptoService } from "./security-crypto.service";
@@ -182,6 +187,27 @@ export class AuthService {
         userAgent: actor.userAgent,
       });
     }
+  }
+
+  async getCurrentUser(actor: ActorContext): Promise<CurrentUserResponseDto> {
+    const user = await this.authRepository.findCurrentUser(actor.userId);
+    if (!user) {
+      throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
+    }
+    return getCurrentUserTransformer(user);
+  }
+
+  async updateCurrentUser(
+    dto: UpdateCurrentUserDto,
+    actor: ActorContext,
+  ): Promise<CurrentUserResponseDto> {
+    const user = await this.authRepository.updateCurrentUser(actor.userId, {
+      theme: dto.theme,
+    });
+    if (!user) {
+      throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
+    }
+    return updateCurrentUserTransformer(user);
   }
 
   async changePassword(

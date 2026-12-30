@@ -1,10 +1,18 @@
 import { apiRequest } from '../../../lib/api-client';
+import { isTheme, type Theme } from '../../../lib/theme';
 
 export interface TokenResponse {
   accessToken: string;
   refreshToken: string;
   /** Access token lifetime in seconds. */
   expiresIn: number;
+}
+
+/** The API also returns the username, which no page shows. */
+export interface CurrentUser {
+  firstName: string;
+  lastName: string;
+  theme: Theme;
 }
 
 export interface LoginRequest {
@@ -31,6 +39,12 @@ export const authApi = {
   logout: (refreshToken: string, accessToken: string) =>
     post<null>('/auth/logout', { refreshToken }, accessToken),
 
+  currentUser: (accessToken: string, signal: AbortSignal) =>
+    apiRequest<unknown>('/auth/me', { accessToken, signal }).then(parseCurrentUser),
+
+  updateCurrentUser: (body: { theme: Theme }, accessToken: string) =>
+    apiRequest<unknown>('/auth/me', { method: 'PATCH', body, accessToken }),
+
   changePassword: (body: ChangePasswordRequest, accessToken: string) =>
     post<null>('/auth/change-password', body, accessToken),
 
@@ -55,6 +69,22 @@ export function parseTokenResponse(data: unknown): TokenResponse {
     return { accessToken, refreshToken, expiresIn };
   }
   throw new Error('The API returned an unexpected token response');
+}
+
+function parseCurrentUser(data: unknown): CurrentUser {
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'firstName' in data &&
+    typeof data.firstName === 'string' &&
+    'lastName' in data &&
+    typeof data.lastName === 'string' &&
+    'theme' in data &&
+    isTheme(data.theme)
+  ) {
+    return { firstName: data.firstName, lastName: data.lastName, theme: data.theme };
+  }
+  throw new Error('The API returned an unexpected current user');
 }
 
 function post<T>(path: string, body: unknown, accessToken?: string): Promise<T> {

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma, RefreshToken } from "@prisma/client";
+import { Prisma, RefreshToken, Theme } from "@prisma/client";
 import { AuditContext } from "../../types/audit/audit.types";
 import { SessionContext } from "../../types/auth/request-context.types";
 import { AuditRepository } from "../audit/audit.repository";
@@ -15,7 +15,12 @@ const loginUserArgs = {
   },
 } satisfies Prisma.UserFindFirstArgs;
 
+const currentUserArgs = {
+  select: { username: true, firstName: true, lastName: true, theme: true },
+} satisfies Prisma.UserFindFirstArgs;
+
 type LoginUser = Prisma.UserGetPayload<typeof loginUserArgs>;
+export type CurrentUser = Prisma.UserGetPayload<typeof currentUserArgs>;
 
 export type RefreshSession = RefreshToken;
 
@@ -37,6 +42,26 @@ export class AuthRepository {
       },
       ...loginUserArgs,
     });
+  }
+
+  findCurrentUser(userId: string): Promise<CurrentUser | null> {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      ...currentUserArgs,
+    });
+  }
+
+  /** Returns null when the user no longer exists. */
+  async updateCurrentUser(
+    userId: string,
+    data: { theme: Theme },
+  ): Promise<CurrentUser | null> {
+    const [user] = await this.prisma.user.updateManyAndReturn({
+      where: { id: userId, deletedAt: null },
+      data: { theme: data.theme },
+      ...currentUserArgs,
+    });
+    return user ?? null;
   }
 
   findRefreshSession(tokenHash: string): Promise<RefreshSession | null> {

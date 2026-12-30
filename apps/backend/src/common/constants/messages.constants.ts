@@ -11,6 +11,8 @@ export const SUCCESS_MESSAGES = {
     LOGIN: 'Login successful',
     TOKENS_REFRESHED: 'Tokens refreshed successfully',
     LOGOUT: 'Logged out successfully',
+    CURRENT_USER: 'Current user retrieved successfully',
+    CURRENT_USER_UPDATED: 'Current user updated successfully',
     PASSWORD_CHANGED: 'Password changed successfully. Please log in again.',
     // Stays generic so it does not reveal whether the account exists.
     PASSWORD_RESET_REQUESTED:

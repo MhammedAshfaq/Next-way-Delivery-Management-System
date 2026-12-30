@@ -52,7 +52,7 @@ export function ConfirmDialog({
         }
       }}
       onClose={onCancel}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-6 text-body shadow-2xl backdrop:bg-ink/60 motion-safe:open:animate-enter"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-6 text-body shadow-2xl backdrop:bg-frame/60 motion-safe:open:animate-enter"
     >
       <h2 id={`${id}-title`} className="text-xl font-bold text-ink">
         {title}

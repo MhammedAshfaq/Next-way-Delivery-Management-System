@@ -9,7 +9,7 @@ export function HomePage() {
         title="You’re signed in"
         description="Consignment, collection, and delivery screens will appear here as they are released."
       />
-      <div className="rounded-2xl bg-ink p-6">
+      <div className="rounded-2xl bg-frame p-6">
         <DeliveryRoute className="w-full" />
       </div>
     </div>
