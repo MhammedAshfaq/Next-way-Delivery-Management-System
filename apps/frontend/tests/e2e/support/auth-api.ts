@@ -22,6 +22,7 @@ export async function mockAuthApi(page: Page): Promise<MockApi> {
   const calls: Record<string, unknown[]> = {};
   const failures = new Map<string, Failure>();
   let passkeys: { id: string; name: string; createdAt: string; lastUsedAt: null }[] = [];
+  let theme = 'LIGHT';
   let issued = 0;
 
   function respond(endpoint: string, method: string, body: unknown): unknown {
@@ -33,6 +34,12 @@ export async function mockAuthApi(page: Page): Promise<MockApi> {
         tokenType: 'Bearer',
         expiresIn: 600,
       };
+    }
+    if (endpoint === 'me') {
+      if (method === 'PATCH') {
+        ({ theme } = body as { theme: string });
+      }
+      return { username: 'ops.admin', firstName: 'Ops', lastName: 'Admin', theme };
     }
     if (endpoint === 'passkeys/login/options') {
       return { options: { challenge: CHALLENGE, rpId: 'localhost', userVerification: 'required' } };

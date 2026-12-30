@@ -15,6 +15,8 @@ const MINUTE_MS = 60 * 1000;
 export const AUTH_RATE_LIMITS = {
   login: { default: { limit: 10, ttl: MINUTE_MS } },
   refresh: { default: { limit: 30, ttl: MINUTE_MS } },
+  // Called whenever the web app opens, and an office may share one IP.
+  currentUser: { default: { limit: 60, ttl: MINUTE_MS } },
   forgotPassword: { default: { limit: 5, ttl: 15 * MINUTE_MS } },
   resetPassword: { default: { limit: 10, ttl: 15 * MINUTE_MS } },
   changePassword: { default: { limit: 5, ttl: 15 * MINUTE_MS } },

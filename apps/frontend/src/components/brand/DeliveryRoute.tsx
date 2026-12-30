@@ -27,12 +27,12 @@ export function DeliveryRoute({ className = '' }: { className?: string }) {
       />
       {STOPS.map(({ name, x, y }) => (
         <g key={name}>
-          <circle cx={x} cy={y} r="11" className="fill-ink stroke-on-ink" strokeWidth="4" />
+          <circle cx={x} cy={y} r="11" className="fill-frame stroke-on-ink" strokeWidth="4" />
           <text
             x={x}
             y={y + 40}
             textAnchor="middle"
-            className="fill-on-ink stroke-ink text-[15px] font-semibold"
+            className="fill-on-ink stroke-frame text-[15px] font-semibold"
             strokeWidth="6"
             paintOrder="stroke"
           >
@@ -41,7 +41,7 @@ export function DeliveryRoute({ className = '' }: { className?: string }) {
         </g>
       ))}
       <g className="route-parcel" style={{ offsetPath: `path("${ROUTE}")` }}>
-        <rect x="-17" y="-17" width="34" height="34" rx="5" className="fill-signal stroke-ink" strokeWidth="3" />
+        <rect x="-17" y="-17" width="34" height="34" rx="5" className="fill-signal stroke-frame" strokeWidth="3" />
         <path d="M-5 -16V-4H5V-16" className="fill-on-ink" />
       </g>
     </svg>

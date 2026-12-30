@@ -49,6 +49,8 @@ All paths below are under `/api`. There is no public registration endpoint. Prot
 | `POST /auth/login` | Public | Verify `username` and `password` and immediately issue short-lived access and refresh tokens. `username` takes a username or an email address, in any letter case. |
 | `POST /auth/refresh` | Refresh token in JSON body | Rotate the refresh token; detect reuse and revoke the token family. |
 | `POST /auth/logout` | Authenticated | Revoke the presented refresh session and its access tokens. |
+| `GET /auth/me` | Authenticated | Return the signed-in user's own `username`, `firstName`, `lastName`, and `theme` (`LIGHT` or `DARK`). |
+| `PATCH /auth/me` | Authenticated | Change the signed-in user's own `theme`, and return the same fields as `GET /auth/me`. Nothing else can be changed here. |
 | `POST /auth/change-password` | Authenticated | Verify current password, change it, and revoke existing refresh sessions. |
 | `POST /auth/forgot-password` | Public | Return a generic response and send a reset message to an eligible registered email. |
 | `POST /auth/reset-password` | Public | Consume an unexpired reset token, update the password, and revoke existing sessions. |
@@ -66,7 +68,7 @@ Users manage only their own passkeys. `options` and `response` are the JSON form
 | `GET /auth/passkeys` | Authenticated | List the user's passkeys: `id`, `name`, `createdAt`, `lastUsedAt`. |
 | `DELETE /auth/passkeys/:id` | Authenticated | Remove a passkey. Existing sessions continue. |
 
-Per-IP limits, returning HTTP 429 when exceeded: login and passkey login 10/minute; passkey login options 60/minute; passkey registration options 5/15 minutes; other passkey endpoints 30/minute; refresh 30/minute; forgot-password and change-password 5/15 minutes; reset-password 10/15 minutes. Repeat reset requests for one account within 60 seconds send no new email.
+Per-IP limits, returning HTTP 429 when exceeded: login and passkey login 10/minute; passkey login options, `GET /auth/me`, and `PATCH /auth/me` 60/minute each; passkey registration options 5/15 minutes; other passkey endpoints 30/minute; refresh 30/minute; forgot-password and change-password 5/15 minutes; reset-password 10/15 minutes. Repeat reset requests for one account within 60 seconds send no new email.
 
 ## Admin endpoints
 

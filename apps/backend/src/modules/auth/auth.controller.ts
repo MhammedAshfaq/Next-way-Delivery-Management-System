@@ -1,4 +1,4 @@
-import { Body, Controller, Header, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpStatus, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { SUCCESS_MESSAGES } from '../../common/constants/messages.constants';
@@ -13,6 +13,8 @@ import { LoginDto } from './dto/request/login.dto';
 import { LogoutDto } from './dto/request/logout.dto';
 import { RefreshTokenDto } from './dto/request/refresh-token.dto';
 import { ResetPasswordDto } from './dto/request/reset-password.dto';
+import { UpdateCurrentUserDto } from './dto/request/update-current-user.dto';
+import { CurrentUserResponseDto } from './dto/response/current-user-response.dto';
 import { TokenResponseDto } from './dto/response/token-response.dto';
 import { AccessTokenGuard } from './guards/access-token.guard';
 
@@ -47,6 +49,27 @@ export class AuthController {
   @ApiResult({ message: SUCCESS_MESSAGES.AUTH.LOGOUT })
   logout(@Body() dto: LogoutDto, @CurrentActor() actor: ActorContext): Promise<void> {
     return this.authService.logout(dto, actor);
+  }
+
+  @Get('me')
+  @Throttle(AUTH_RATE_LIMITS.currentUser)
+  @UseGuards(AccessTokenGuard)
+  @ApiBearerAuth()
+  @ApiResult({ message: SUCCESS_MESSAGES.AUTH.CURRENT_USER, type: CurrentUserResponseDto })
+  getCurrentUser(@CurrentActor() actor: ActorContext): Promise<CurrentUserResponseDto> {
+    return this.authService.getCurrentUser(actor);
+  }
+
+  @Patch('me')
+  @Throttle(AUTH_RATE_LIMITS.currentUser)
+  @UseGuards(AccessTokenGuard)
+  @ApiBearerAuth()
+  @ApiResult({ message: SUCCESS_MESSAGES.AUTH.CURRENT_USER_UPDATED, type: CurrentUserResponseDto })
+  updateCurrentUser(
+    @Body() dto: UpdateCurrentUserDto,
+    @CurrentActor() actor: ActorContext,
+  ): Promise<CurrentUserResponseDto> {
+    return this.authService.updateCurrentUser(dto, actor);
   }
 
   @Post('change-password')

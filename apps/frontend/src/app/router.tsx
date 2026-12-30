@@ -38,16 +38,25 @@ export const router = createBrowserRouter([
         element: <RequireSession />,
         children: [
           {
+            // The navbar shows each page's `handle.title`.
             element: <AppLayout />,
             children: [
-              { path: ROUTES.home, element: <HomePage /> },
+              { path: ROUTES.home, element: <HomePage />, handle: { title: 'Home' } },
               {
                 path: ROUTES.settings,
                 element: <SettingsLayout />,
                 children: [
                   { index: true, element: <Navigate to={ROUTES.passkeys} replace /> },
-                  { path: ROUTES.passkeys, element: <PasskeysPage /> },
-                  { path: ROUTES.changePassword, element: <ChangePasswordPage /> },
+                  {
+                    path: ROUTES.passkeys,
+                    element: <PasskeysPage />,
+                    handle: { title: 'Passkeys' },
+                  },
+                  {
+                    path: ROUTES.changePassword,
+                    element: <ChangePasswordPage />,
+                    handle: { title: 'Change password' },
+                  },
                 ],
               },
             ],

@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -7,11 +7,14 @@ import { AuthRepository } from '../../db/auth/auth.repository';
 import { AUTH_RATE_LIMITS } from './auth.constants';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { UpdateCurrentUserDto } from './dto/request/update-current-user.dto';
 
 describe('AuthController', () => {
   const authService = {
     login: jest.fn().mockResolvedValue({}),
     logout: jest.fn().mockResolvedValue(undefined),
+    getCurrentUser: jest.fn().mockResolvedValue({ username: 'admin' }),
+    updateCurrentUser: jest.fn().mockResolvedValue({ username: 'admin' }),
   };
   let app: INestApplication;
 
@@ -50,6 +53,44 @@ describe('AuthController', () => {
       await login().expect(200).expect('Cache-Control', 'no-store');
     }
     await login().expect(429);
+  });
+
+  it('returns the current user only to someone signed in', async () => {
+    await request(app.getHttpServer()).get('/auth/me').expect(401);
+    expect(authService.getCurrentUser).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', 'Bearer token')
+      .expect(200);
+    expect(authService.getCurrentUser).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-id' }),
+    );
+  });
+
+  it('lets a signed-in user change only their own theme', async () => {
+    // The same options as app.module.ts.
+    const validate = (body: object) =>
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }).transform(body, {
+        type: 'body',
+        metatype: UpdateCurrentUserDto,
+      });
+    await expect(validate({})).rejects.toThrow();
+    await expect(validate({ theme: 'BLUE' })).rejects.toThrow();
+    await expect(validate({ theme: 'DARK', status: 'ACTIVE' })).rejects.toThrow();
+
+    await request(app.getHttpServer()).patch('/auth/me').send({ theme: 'DARK' }).expect(401);
+    expect(authService.updateCurrentUser).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .patch('/auth/me')
+      .set('Authorization', 'Bearer token')
+      .send({ theme: 'DARK' })
+      .expect(200);
+    expect(authService.updateCurrentUser).toHaveBeenCalledWith(
+      { theme: 'DARK' },
+      expect.objectContaining({ userId: 'user-id' }),
+    );
   });
 
   it('passes the signed-in user and client details to the service', async () => {
