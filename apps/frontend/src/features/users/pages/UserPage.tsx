@@ -1,20 +1,21 @@
-import { type ReactNode, useCallback } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { Alert } from '../../../components/ui/Alert';
 import { Button, ButtonLink } from '../../../components/ui/Button';
-import { Icon } from '../../../components/ui/Icon';
+import { BackLink, DetailsRow, DetailsSection } from '../../../components/ui/Details';
 import { LoadState } from '../../../components/ui/LoadState';
+import { RecordNotFound } from '../../../components/ui/RecordNotFound';
 import { editUserPath, ROUTES } from '../../../config/routes';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useReturnState } from '../../../hooks/useReturnPath';
+import { formatDate, formatPhone } from '../../../lib/format';
 import { useSignedInUser } from '../../auth/session/signed-in-user';
 import { useAuthorizedLoad } from '../../auth/session/useAuthorizedLoad';
 import { canChange } from '../access';
 import { type UserDetails, usersApi } from '../api/users.api';
 import { StatusBadge } from '../components/StatusBadge';
-import { UserNotFound } from '../components/UserNotFound';
 import { useUserAction } from '../components/useUserAction';
-import { formatDate, fullName, groupPermissions, roleNames } from '../format';
+import { fullName, groupPermissions, roleNames } from '../format';
 
 /** Everything about one user or admin. */
 export function UserPage() {
@@ -24,7 +25,7 @@ export function UserPage() {
     useCallback((token: string, signal: AbortSignal) => usersApi.get(id, token, signal), [id]),
   );
   if (isNotFound) {
-    return <UserNotFound />;
+    return <RecordNotFound noun="user" listPath={ROUTES.users} />;
   }
   return error || !data ? (
     <LoadState error={error} onRetry={reload} loadingLabel="Loading user…" />
@@ -52,13 +53,7 @@ function Details({ user, onChanged }: { user: UserDetails; onChanged: () => void
 
   return (
     <div className="space-y-5 motion-safe:animate-enter">
-      <Link
-        to={listPath}
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-ink"
-      >
-        <Icon name="back" />
-        {user.isAdmin ? 'All admins' : 'All users'}
-      </Link>
+      <BackLink to={listPath}>{user.isAdmin ? 'All admins' : 'All users'}</BackLink>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
@@ -95,50 +90,32 @@ function Details({ user, onChanged }: { user: UserDetails; onChanged: () => void
       </div>
       {action.error && <Alert tone="error">{action.error}</Alert>}
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Section title="Details">
-          <Row label="Username">{user.username}</Row>
-          <Row label="Mobile">{user.mobileNumber}</Row>
-          <Row label="Email">{user.email ?? '–'}</Row>
-          <Row label="Address">{user.address}</Row>
-          <Row label="Last sign-in">
+        <DetailsSection title="Details">
+          <DetailsRow label="Username">{user.username}</DetailsRow>
+          <DetailsRow label="Mobile">{formatPhone(user.mobileCountryCode, user.mobileNumber)}</DetailsRow>
+          <DetailsRow label="Email">{user.email ?? '–'}</DetailsRow>
+          <DetailsRow label="Address">{user.address}</DetailsRow>
+          <DetailsRow label="Last sign-in">
             {user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Never'}
-          </Row>
-          <Row label="Created">{formatDate(user.createdAt)}</Row>
-        </Section>
-        <Section title="Role and permissions">
-          <Row label="Role">{roleNames(user)}</Row>
+          </DetailsRow>
+          <DetailsRow label="Created">{formatDate(user.createdAt)}</DetailsRow>
+        </DetailsSection>
+        <DetailsSection title="Role and permissions">
+          <DetailsRow label="Role">{roleNames(user)}</DetailsRow>
           {isSuperAdmin ? (
-            <Row label="Permissions">Full access</Row>
+            <DetailsRow label="Permissions">Full access</DetailsRow>
           ) : user.permissions.length === 0 ? (
-            <Row label="Permissions">None</Row>
+            <DetailsRow label="Permissions">None</DetailsRow>
           ) : (
             groupPermissions(user.permissions).map(({ area, actions }) => (
-              <Row key={area} label={area}>
+              <DetailsRow key={area} label={area}>
                 {actions}
-              </Row>
+              </DetailsRow>
             ))
           )}
-        </Section>
+        </DetailsSection>
       </div>
       {action.dialog}
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rounded-lg border border-line bg-surface p-5">
-      <h2 className="font-bold text-ink">{title}</h2>
-      <dl className="mt-2 divide-y divide-line text-sm">{children}</dl>
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[7.5rem_1fr] gap-4 py-2.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className="wrap-anywhere text-body">{children}</dd>
     </div>
   );
 }

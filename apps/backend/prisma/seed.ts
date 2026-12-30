@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { PHONE_COUNTRY_CODES } from '../src/common/constants/countries.constants';
+import { normalizePhoneNumber, PHONE_NUMBER_PATTERN } from '../src/common/phone-number';
 
 const prisma = new PrismaClient();
 
@@ -15,8 +17,11 @@ const permissions = [
   ['admins:create', 'Create sub-admins.'],
   ['roles:read', 'Read roles and permissions.'],
   ['roles:manage', 'Create roles and manage their permissions.'],
-  ['agencies:create', 'Create agencies.'],
-  ['agencies:read', 'Read agencies.'],
+  // In no role by default, like admins:create.
+  ['merchants:create', 'Create merchants.'],
+  ['merchants:read', 'Read merchants.'],
+  ['merchants:update', 'Update merchants.'],
+  ['merchants:delete', 'Delete merchants.'],
   ['deliveries:create', 'Create deliveries.'],
   ['deliveries:read', 'Read deliveries.'],
   ['deliveries:update', 'Update deliveries.'],
@@ -118,7 +123,7 @@ async function seed(): Promise<void> {
     firstName: required('BOOTSTRAP_ADMIN_FIRST_NAME').trim(),
     lastName: required('BOOTSTRAP_ADMIN_LAST_NAME').trim(),
     email: required('BOOTSTRAP_ADMIN_EMAIL').trim().toLowerCase(),
-    mobileNumber: required('BOOTSTRAP_ADMIN_MOBILE').replace(/[\s()-]/g, ''),
+    ...splitMobileNumber(required('BOOTSTRAP_ADMIN_MOBILE')),
     address: required('BOOTSTRAP_ADMIN_ADDRESS').trim(),
   };
   // The same rule as CreateUserDto. Login treats anything containing "@" as an email address.
@@ -148,6 +153,7 @@ async function seed(): Promise<void> {
         firstName: admin.firstName,
         lastName: admin.lastName,
         email: admin.email,
+        mobileCountryCode: admin.mobileCountryCode,
         mobileNumber: admin.mobileNumber,
         address: admin.address,
         roles: { create: { roleId: superAdminRole.id } },
@@ -162,6 +168,21 @@ async function seed(): Promise<void> {
     });
   });
   console.info('Super-admin bootstrap completed.');
+}
+
+/** `+971 50 123 4567` becomes `+971` and `501234567`. Without a plus sign it is a UAE number. */
+function splitMobileNumber(value: string): { mobileCountryCode: string; mobileNumber: string } {
+  const number = value.trim();
+  const mobileCountryCode = number.startsWith('+')
+    ? PHONE_COUNTRY_CODES.find((code) => number.startsWith(code))
+    : '+971';
+  const mobileNumber = normalizePhoneNumber(number.replace(mobileCountryCode ?? '', ''));
+  if (!mobileCountryCode || !PHONE_NUMBER_PATTERN.test(mobileNumber)) {
+    throw new SeedConfigurationError(
+      'BOOTSTRAP_ADMIN_MOBILE must be a mobile number such as +971501234567, from a supported country',
+    );
+  }
+  return { mobileCountryCode, mobileNumber };
 }
 
 function required(name: string): string {

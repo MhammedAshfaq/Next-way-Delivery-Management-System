@@ -3,14 +3,15 @@ import { useNavigate, useParams } from 'react-router';
 import { useAppDispatch } from '../../../app/store';
 import { LoadState } from '../../../components/ui/LoadState';
 import { PageHeading } from '../../../components/ui/PageHeading';
+import { RecordNotFound } from '../../../components/ui/RecordNotFound';
 import { ROUTES } from '../../../config/routes';
 import { useReturnPath } from '../../../hooks/useReturnPath';
+import { normalizePhoneNumber } from '../../../lib/validation';
 import { withAccessToken } from '../../auth/session/session.thunks';
 import { useAuthorizedLoad } from '../../auth/session/useAuthorizedLoad';
 import { SUB_ADMIN_ROLE_CODE } from '../access';
 import { usersApi } from '../api/users.api';
 import { UserForm } from '../components/UserForm';
-import { UserNotFound } from '../components/UserNotFound';
 import type { UserValues } from '../users.validation';
 
 /** The API refuses changes from anyone who may not make them. */
@@ -36,7 +37,7 @@ export function EditUserPage() {
   );
 
   if (isNotFound) {
-    return <UserNotFound />;
+    return <RecordNotFound noun="user" listPath={ROUTES.users} />;
   }
   if (error || !data) {
     return (
@@ -58,7 +59,8 @@ export function EditUserPage() {
     const profile = {
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
-      mobileNumber: values.mobileNumber.trim(),
+      mobileCountryCode: values.mobileCountryCode,
+      mobileNumber: normalizePhoneNumber(values.mobileNumber),
       email: values.email.trim() || null,
       address: values.address.trim(),
     };
@@ -90,6 +92,7 @@ export function EditUserPage() {
           lastName: user.lastName,
           username: user.username,
           password: '',
+          mobileCountryCode: user.mobileCountryCode,
           mobileNumber: user.mobileNumber,
           email: user.email ?? '',
           address: user.address,

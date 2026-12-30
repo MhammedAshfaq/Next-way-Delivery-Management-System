@@ -5,17 +5,25 @@ const SCENE_FILES = /create-city-scene|dubai-map|\/three/;
 
 /**
  * Test browsers have no graphics card, which the app refuses by name. This hides the name and uses
- * a small window, which can be drawn in reasonable time.
+ * a small window, which can be drawn in reasonable time. The app also gives up on slow drawing, so
+ * its clock moves by `frameMs` per frame, however long a busy CI machine really takes.
  */
-async function pretendGraphicsCard(page: Page): Promise<void> {
+async function pretendGraphicsCard(page: Page, frameMs = 16): Promise<void> {
   await page.setViewportSize({ width: 360, height: 480 });
-  await page.addInitScript(() => {
+  await page.addInitScript((msPerFrame) => {
+    const request = window.requestAnimationFrame.bind(window);
+    let clock = 0;
+    window.requestAnimationFrame = (callback) =>
+      request(() => {
+        clock += msPerFrame;
+        callback(clock);
+      });
     const UNMASKED_RENDERER = 0x9246;
     const original = WebGL2RenderingContext.prototype.getParameter;
     WebGL2RenderingContext.prototype.getParameter = function (name: number): unknown {
       return name === UNMASKED_RENDERER ? 'Test graphics card' : original.call(this, name);
     };
-  });
+  }, frameMs);
 }
 
 test('plays the live city, pauses it, and removes it after signing in', async ({ page, baseURL }) => {
@@ -40,6 +48,19 @@ test('plays the live city, pauses it, and removes it after signing in', async ({
   await signIn(page);
   await expectSlowly(homeHeading(page)).toBeVisible();
   await expectSlowly(page.getByTestId('live-city')).toHaveCount(0);
+});
+
+test('goes back to the still picture when drawing is too slow', async ({ page }) => {
+  test.slow();
+  await pretendGraphicsCard(page, 200);
+  await mockAuthApi(page);
+  await page.goto('/login');
+  const pause = page.getByRole('button', { name: 'Pause background animation' });
+  await pause.waitFor();
+  await expect(pause).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('live-city').locator('canvas')).toHaveCount(0);
+  await signIn(page);
+  await expect(homeHeading(page)).toBeVisible();
 });
 
 test('signs in while the city cannot be loaded', async ({ page }) => {

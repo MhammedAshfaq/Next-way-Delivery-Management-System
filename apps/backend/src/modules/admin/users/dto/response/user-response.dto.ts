@@ -33,7 +33,10 @@ export class UserResponseDto {
   @ApiProperty()
   username!: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: '+971' })
+  mobileCountryCode!: string;
+
+  @ApiProperty({ description: 'Without the country code.', example: '501234567' })
   mobileNumber!: string;
 
   @ApiProperty()

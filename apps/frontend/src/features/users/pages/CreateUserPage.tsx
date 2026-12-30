@@ -4,8 +4,10 @@ import { useAppDispatch } from '../../../app/store';
 import { Alert } from '../../../components/ui/Alert';
 import { LoadState } from '../../../components/ui/LoadState';
 import { PageHeading } from '../../../components/ui/PageHeading';
+import { DEFAULT_COUNTRY } from '../../../config/countries';
 import { ROUTES } from '../../../config/routes';
 import { useReturnPath } from '../../../hooks/useReturnPath';
+import { normalizePhoneNumber } from '../../../lib/validation';
 import type { CurrentUser } from '../../auth/api/auth.api';
 import { withAccessToken } from '../../auth/session/session.thunks';
 import { useSignedInUser } from '../../auth/session/signed-in-user';
@@ -26,6 +28,7 @@ const EMPTY: UserValues = {
   lastName: '',
   username: '',
   password: '',
+  mobileCountryCode: DEFAULT_COUNTRY.phoneCode,
   mobileNumber: '',
   email: '',
   address: '',
@@ -91,7 +94,8 @@ function CreateUser({ me }: { me: CurrentUser }) {
       lastName: values.lastName.trim(),
       username: values.username.trim(),
       password: values.password,
-      mobileNumber: values.mobileNumber.trim(),
+      mobileCountryCode: values.mobileCountryCode,
+      mobileNumber: normalizePhoneNumber(values.mobileNumber),
       email: values.email.trim(),
       address: values.address.trim(),
     };

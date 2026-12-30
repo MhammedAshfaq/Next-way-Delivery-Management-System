@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { type Column, DataTable } from '../../../components/ui/DataTable';
 import { userPath } from '../../../config/routes';
+import { formatDate, formatPhone } from '../../../lib/format';
 import type { User } from '../api/users.api';
-import { formatDate, fullName, roleNames } from '../format';
+import { fullName, roleNames } from '../format';
 import { StatusBadge } from './StatusBadge';
 
 const LINK = 'underline-offset-4 hover:underline';
@@ -34,9 +35,9 @@ const COLUMNS: Column<User>[] = [
   },
   {
     label: 'Mobile',
-    width: 'w-34 @7xl:w-[13%]',
+    width: 'w-40 @7xl:w-[13%]',
     className: 'truncate',
-    render: (user) => user.mobileNumber,
+    render: (user) => formatPhone(user.mobileCountryCode, user.mobileNumber),
   },
   {
     label: 'Email',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert } from '../../../components/ui/Alert';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { PasswordField } from '../../../components/ui/PasswordField';
+import { PhoneField } from '../../../components/ui/PhoneField';
 import { SelectField } from '../../../components/ui/SelectField';
 import { TextField } from '../../../components/ui/TextField';
 import { useForm } from '../../../hooks/useForm';
@@ -34,7 +35,7 @@ export function UserForm({
   onSubmit,
 }: UserFormProps) {
   const [permissionNames, setPermissionNames] = useState(initialPermissionNames);
-  const { values, field, handleSubmit, submitError, isSubmitting } = useForm({
+  const { values, field, setValue, handleSubmit, submitError, isSubmitting } = useForm({
     initialValues,
     validate: roles ? validateNewUser : validateUserChanges,
     onSubmit: (submitted) => onSubmit(submitted, permissionNames),
@@ -83,7 +84,16 @@ export function UserForm({
             />
           </>
         )}
-        <TextField {...field('mobileNumber')} label="Mobile number" type="tel" autoComplete="off" />
+        <PhoneField
+          label="Mobile number"
+          countryCode={values.mobileCountryCode}
+          onCountryCodeChange={(code) => {
+            setValue('mobileCountryCode', code);
+            // Clears its error, which was about the length in the other country.
+            setValue('mobileNumber', values.mobileNumber);
+          }}
+          number={field('mobileNumber')}
+        />
         <TextField {...field('email')} label="Email" type="email" autoComplete="off" />
         <div className="sm:col-span-2">
           <TextField {...field('address')} label="Address" autoComplete="off" />

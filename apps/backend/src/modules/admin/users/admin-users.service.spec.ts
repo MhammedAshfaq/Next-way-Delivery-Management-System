@@ -180,6 +180,24 @@ describe('AdminUsersService', () => {
       await expect(parse({ status: null })).rejects.toThrow();
     });
 
+    it('accepts a mobile number only together with a supported country code', async () => {
+      await expect(
+        parse({ mobileCountryCode: '+971', mobileNumber: '050 123-4567' }),
+      ).resolves.toMatchObject({ mobileCountryCode: '+971', mobileNumber: '501234567' });
+      await expect(parse({ firstName: 'Sara' })).resolves.toEqual({ firstName: 'Sara' });
+      for (const body of [
+        { mobileNumber: '501234567' },
+        { mobileCountryCode: '+971' },
+        { mobileCountryCode: '+971', mobileNumber: null },
+        { mobileCountryCode: '+1', mobileNumber: '501234567' },
+        { mobileCountryCode: '+971', mobileNumber: '+971501234567' },
+        { mobileCountryCode: '+971', mobileNumber: '012' },
+        { mobileCountryCode: '+971', mobileNumber: 501234567 },
+      ]) {
+        await expect(parse(body)).rejects.toThrow();
+      }
+    });
+
     it('blocks changing your own status', async () => {
       await expect(
         users.update('actor-id', { status: UserStatus.INACTIVE }, actor),

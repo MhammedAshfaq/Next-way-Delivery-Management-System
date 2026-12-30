@@ -1,25 +1,32 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsEmail,
+  IsIn,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PHONE_COUNTRY_CODES } from '../../../../../common/constants/countries.constants';
 import { OptionalNotNull } from '../../../../../common/decorators/optional-not-null.decorator';
+import { IsPhoneNumberWithoutCode } from '../../../../../common/decorators/phone-number.decorator';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../auth/auth.constants';
 import { PERMISSION_NAME_PATTERN, ROLE_CODE_PATTERN } from '../../../../rbac/rbac.constants';
-import { MOBILE_NUMBER_PATTERN } from '../../admin-users.constants';
 
 export class CreateUserDto {
   @IsString()
   @Matches(/^[A-Za-z0-9._-]{3,64}$/)
   username!: string;
 
-  @IsString()
-  @Matches(MOBILE_NUMBER_PATTERN)
+  @ApiProperty({ enum: PHONE_COUNTRY_CODES, example: '+971' })
+  @IsIn(PHONE_COUNTRY_CODES)
+  mobileCountryCode!: string;
+
+  @ApiProperty({ description: 'Without the country code.', example: '501234567' })
+  @IsPhoneNumberWithoutCode()
   mobileNumber!: string;
 
   @IsString()

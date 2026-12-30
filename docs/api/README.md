@@ -84,6 +84,11 @@ These are used by super-admins and sub-admins. Endpoints for delivery users' own
 | `DELETE /admin/users/:id` | `users:delete` | Soft delete. Returns 200 with `data: null`. For an admin, super-admins only. |
 | `POST /admin/users/:id/roles` | `users:assign-role` | Replace the user's roles. |
 | `POST /admin/users/:id/permissions` | `users:assign-permission` | Replace everything the user may do with `permissionNames`, and sign them out. The API saves the differences from their role as GRANT/DENY overrides. Refused for super-admins. |
+| `POST /admin/merchants/list` | `merchants:read` | List merchants, newest first. Send `pagination` and `search`, as for users. The search covers the merchant code and name. |
+| `POST /admin/merchants` | `merchants:create` | Create a merchant. The code, such as `MER-001000`, is given automatically. |
+| `GET /admin/merchants/:id` | `merchants:read` | Read one merchant. |
+| `PATCH /admin/merchants/:id` | `merchants:update` | Update a merchant. The code cannot be changed. |
+| `DELETE /admin/merchants/:id` | `merchants:delete` | Soft delete. Returns 200 with `data: null`. |
 | `GET /admin/roles`, `GET /admin/permissions` | `roles:read` | List active roles and all permissions. Each role has `isAdmin`, which tells whether it makes someone an admin. |
 | `POST /admin/roles`, `PATCH /admin/roles/:id`, `POST /admin/roles/:id/permissions` | `roles:manage` | Create and change roles. The super-admin role is protected. |
 
@@ -103,6 +108,16 @@ The payload of `POST /admin/users/list`, where every field is optional:
 - `pagination`: `page` starts at 1. `pageSize` is 20 by default and at most 100.
 - `search`: up to 100 characters. Each word must be part of the employee code, first or last name, username, or email.
 - `role`: a role code.
+
+Phone numbers and merchants:
+
+- A phone number is two fields: the country code with its plus sign, such as `+971`, and the number without it, such as `501234567`. Users have `mobileCountryCode` and `mobileNumber`; merchants have `phoneCountryCode` and `phoneNumber`. Spaces, brackets, dashes, and a leading 0 are removed. An update must send both fields or neither. Two users cannot have the same number in the same country.
+- The supported countries are the six GCC countries: the UAE, Saudi Arabia, Oman, Qatar, Bahrain, and Kuwait. Others are refused (400). They are listed in the backend's `countries.constants.ts` and the web app's `config/countries.ts`; change both together.
+- The web app also checks the length for each country: 9 digits in the UAE (8 for a merchant's landline) and Saudi Arabia, and 8 in the others. The API accepts 4 to 14 digits.
+- A merchant's `taxNumber` is optional. `country` decides its format: 15 digits in the UAE (TRN), and 4 to 32 letters or digits elsewhere. An update must send `country` and `taxNumber` together, with null for no tax number.
+- `autoAdjust` is only saved for now. What it does to settlements is TBD.
+- Two merchants may have the same name, phone, or tax number, because one company can have several branches.
+- No role has the merchant permissions by default. Super-admins have access and can give the permissions to sub-admins.
 
 Who can manage whom:
 

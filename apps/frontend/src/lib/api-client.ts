@@ -74,6 +74,21 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return envelope.data as T;
 }
 
+/**
+ * Reads one record whose id comes from the address. A mistyped id is refused (400) and a deleted
+ * record is gone (404), so both become a NotFoundError.
+ */
+export async function apiRequestById<T>(path: string, options: RequestOptions): Promise<T> {
+  try {
+    return await apiRequest<T>(path, options);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 400 || error.status === 404)) {
+      throw new NotFoundError(error.message);
+    }
+    throw error;
+  }
+}
+
 export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.details.length > 0) {
     return `${error.message}: ${error.details.join(', ')}`;

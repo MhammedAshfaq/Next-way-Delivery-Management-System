@@ -1,17 +1,11 @@
 import type { User } from './api/users.api';
 
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
 export function fullName({ firstName, lastName }: Pick<User, 'firstName' | 'lastName'>): string {
   return `${firstName} ${lastName}`;
 }
 
 export function roleNames({ roles }: User): string {
   return roles.map(({ name }) => name).join(', ') || 'No role';
-}
-
-export function formatDate(date: string): string {
-  return DATE_FORMAT.format(new Date(date));
 }
 
 /** Turns `users:read` and `users:assign-role` into `Users: read, assign role`. */
