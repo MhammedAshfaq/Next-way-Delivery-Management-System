@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,7 +14,6 @@ async function bootstrap(): Promise<void> {
   app.set('trust proxy', Number(environment.get<string>('TRUST_PROXY_HOPS') || 0));
   app.setGlobalPrefix('api');
   app.useGlobalInterceptors(new HttpLoggingInterceptor());
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 
   const swaggerEnabled = environment.get<string>('NODE_ENV') !== 'production';
   if (swaggerEnabled) {

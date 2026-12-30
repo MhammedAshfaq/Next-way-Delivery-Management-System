@@ -23,7 +23,9 @@ These are requested capabilities, not implemented features or an approved releas
 
 | Area | Technology |
 | --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Redux Toolkit ([ADR-0004](../adr/0004-react-frontend-and-browser-session.md)) |
+| Passkeys | SimpleWebAuthn in both apps ([ADR-0005](../adr/0005-passkey-sign-in.md)) |
+| Sign-in background | Three.js with stored OpenStreetMap data ([ADR-0006](../adr/0006-live-city-behind-sign-in.md)) |
 | Backend | Node.js, NestJS, TypeScript, Prisma ORM |
 | Data and processing | PostgreSQL, Redis, BullMQ |
 | AI providers | OpenAI, Anthropic, Google Gemini, Ollama |

@@ -1,7 +1,8 @@
 import {
   Injectable,
 } from '@nestjs/common';
-import { AuditContext, AuditRepository } from '../audit/audit.repository';
+import { AuditContext } from '../../types/audit/audit.types';
+import { AuditRepository } from '../audit/audit.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { withUniqueConstraintTranslation } from '../repository-errors';
 
@@ -86,6 +87,7 @@ export class RbacRepository {
         code: true,
         name: true,
         description: true,
+        isActive: true,
         isSuperAdmin: true,
         permissions: { select: { permission: { select: { name: true } } } },
       },
@@ -128,6 +130,7 @@ export class RbacRepository {
             code: true,
             name: true,
             description: true,
+            isActive: true,
           },
         });
         await this.audit.record(

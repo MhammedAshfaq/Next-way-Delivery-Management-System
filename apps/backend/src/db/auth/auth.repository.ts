@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, RefreshToken } from '@prisma/client';
-import { AuditContext, AuditRepository } from '../audit/audit.repository';
+import { AuditContext } from '../../types/audit/audit.types';
+import { SessionContext } from '../../types/auth/request-context.types';
+import { AuditRepository } from '../audit/audit.repository';
 import { PrismaService } from '../prisma/prisma.service';
 
 const loginUserArgs = {
@@ -16,12 +18,6 @@ const loginUserArgs = {
 type LoginUser = Prisma.UserGetPayload<typeof loginUserArgs>;
 
 export type RefreshSession = RefreshToken;
-
-export interface DatabaseSession {
-  ipAddress?: string;
-  userAgent?: string;
-  deviceName?: string;
-}
 
 @Injectable()
 export class AuthRepository {
@@ -48,7 +44,7 @@ export class AuthRepository {
     nextId: string;
     nextHash: string;
     expiresAt: Date;
-    session: DatabaseSession;
+    session: SessionContext;
   }): Promise<'rotated' | 'reused' | 'invalid'> {
     const { existing, session } = input;
     const now = new Date();
@@ -301,16 +297,18 @@ export class AuthRepository {
     });
   }
 
-  /** Returns false when the account changed after its password was verified. */
+  /** Returns false when the account changed after the user was verified. */
   async issueTokens(input: {
     userId: string;
-    passwordHash: string;
+    /** The password that was verified. Leave out when the user proved who they are another way. */
+    passwordHash?: string;
     tokenHash: string;
     familyId: string;
     expiresAt: Date;
-    session: DatabaseSession;
+    session: SessionContext;
     eventType: string;
   }): Promise<boolean> {
+    // An undefined passwordHash (passkey login) leaves that condition out of the query.
     const now = new Date();
     return this.prisma.$transaction(async (transaction) => {
       const claimed = await transaction.user.updateMany({

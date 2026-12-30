@@ -8,10 +8,14 @@ The browser, API clients, model providers, retrieved documents, model output, an
 
 ## Approved identity and access controls
 
-- User accounts are administrator-created; public registration is not exposed. Passwords use Argon2id. Login lockout is applied after repeated failures, and reset tokens are random, hashed at rest, and expire.
-- MFA and authenticator enrollment are deferred. All roles currently authenticate with username and password; successful login immediately issues access and refresh tokens. Administrative MFA requirements must be designed and implemented before production use.
+- User accounts are administrator-created; public registration is not exposed. Passwords use Argon2id. Login lockout is applied after repeated failures. At the project owner's request, login tells the caller when an account is locked, which also reveals that the username exists. Reset tokens are random, hashed at rest, and expire.
+- MFA and authenticator enrollment are deferred. All roles authenticate with a username and password or a passkey; successful login immediately issues access and refresh tokens. Administrative MFA requirements must be designed and implemented before production use.
 - Access JWTs are short-lived. Refresh tokens are random opaque values returned in JSON, stored only as hashes, rotated on use, and revoked on logout/password changes. Reuse of a revoked token revokes its active token family. Access tokens carry the family ID (`sid`) and are rejected as soon as that family is revoked, including on logout, password, role, and permission changes.
+- Users can add passkeys as another way to sign in; see [ADR-0005](../adr/0005-passkey-sign-in.md). Adding one requires the current password, the device must verify the user every time, and each challenge works once. Only public keys are stored. Passkeys remain valid after a password change or reset.
+- The web app keeps the access token in memory and the refresh token in `sessionStorage`, so a session ends with its browser tab. Script injected into the page could read the refresh token; see [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) for the trade-off. The reset page removes the token from the address bar once it has read it.
 - Permissions are enforced server-side. Direct user DENY overrides role GRANT. Delegation cannot exceed the acting user's effective permissions; ordinary administrators cannot grant the protected super-admin role, change their own roles or overrides, remove overrides for permissions they lack, or manage a user whose access exceeds their own. The last active super-admin cannot be removed or deactivated.
+- Only super-admins manage other admins, assign admin roles, or grant admin permissions. An admin is anyone with a super-admin role or a `*`, `users:...`, or `roles:...` permission, so admin roles created later are covered. Sub-admins manage delivery users only. Nobody can delete themselves or change their own status.
+- Deleting a user is a soft delete: the row stays, all sessions end, any reset token is cleared, and the username, mobile number, and email stay reserved.
 - Password-reset delivery is email-only for the initial release; accounts requiring self-service reset must have an email. Use a configured SMTP-compatible adapter, generic public responses, and no token/credential logging.
 - Authentication endpoints are rate limited per client IP. Counters are in memory, so multiple API instances require shared storage. Set `TRUST_PROXY_HOPS` to the exact number of reverse proxies; the default of 0 ignores forwarded client addresses.
 - Password-reset requests are processed after the generic response, with a 60-second cooldown per account.
@@ -23,6 +27,7 @@ These are application controls, not a production deployment certification. Initi
 ## Controls still to configure and verify
 
 - Supply the JWT key through protected environment configuration; production must use managed secret delivery and key rotation.
+- Serve the web app over HTTPS with a Content Security Policy that allows scripts only from its own origin.
 - Configure SMTP credentials and sender details before enabling password-reset delivery.
 - Enforce permissions server-side for every protected operation and tool. Global RBAC is implemented; agency/tenant isolation is not part of this phase.
 - Validate inputs and configuration, restrict tool capabilities and outbound access, and establish execution limits and human approval where needed.

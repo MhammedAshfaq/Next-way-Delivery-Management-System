@@ -20,7 +20,7 @@ The initial documentation was approved on 2026-12-23. New product, security, and
 | --- | --- | --- |
 | Backend dev server (port 3003) | `apps/backend` | `npm run dev` |
 | Backend build and unit tests | `apps/backend` | `npm run build`, `npm test` |
-| One backend test file | `apps/backend` | `npm test -- src/auth/auth.service.spec.ts` |
+| One backend test file | `apps/backend` | `npm test -- src/modules/auth/auth.service.spec.ts` |
 | Start PostgreSQL, pgAdmin, Redis | `apps/backend` | `docker compose --env-file .env up -d` |
 | Frontend dev server (port 5173) | `apps/frontend` | `npm run dev` |
 | Frontend build and end-to-end tests | `apps/frontend` | `npm run build`, `npm run test:e2e` |

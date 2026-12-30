@@ -1,6 +1,6 @@
 # Testing strategy
 
-Status: the foundation includes a Jest/Supertest health integration test and Playwright frontend connectivity tests. CI runs the build and these tests. The broader strategy remains proposed.
+Status: the foundation includes a Jest/Supertest health integration test and Playwright tests for API connectivity and the sign-in, password, and passkey pages. A virtual device stands in for Face ID. The sign-in tests simulate the auth API, so they need no database but do not detect a change in the real API. The city tests check that it can be paused, that signing in works without it, and that reduced motion turns it off; how it looks must be checked by eye on a computer with a graphics card. CI runs the build and these tests. The broader strategy remains proposed.
 
 ## Intended coverage
 

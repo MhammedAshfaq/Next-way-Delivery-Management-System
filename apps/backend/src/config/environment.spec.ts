@@ -23,6 +23,10 @@ describe('validateEnvironment', () => {
   it.each([
     [{ JWT_ACCESS_SECRET: 'replace-with-at-least-32-random-bytes' }, 'placeholder'],
     [{ TRUST_PROXY_HOPS: 'true' }, 'TRUST_PROXY_HOPS'],
+    [{ NODE_ENV: 'production' }, 'WEB_APP_ORIGIN is required'],
+    [{ WEB_APP_ORIGIN: 'http://app.example.com' }, 'HTTPS'],
+    [{ WEB_APP_ORIGIN: 'https://app.example.com/' }, 'without a path'],
+    [{ WEB_APP_ORIGIN: 'https://10.0.0.5' }, 'domain name'],
   ])('rejects unsafe configuration %#', (override, message) => {
     expect(() =>
       validateEnvironment({

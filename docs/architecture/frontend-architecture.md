@@ -1,0 +1,74 @@
+# Frontend architecture
+
+Status: sign-in, password and passkey pages, and the signed-in frame are implemented. Delivery and administration screens are not. Decisions are recorded in [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) and [ADR-0006](../adr/0006-live-city-behind-sign-in.md).
+
+## Source layout
+
+All paths are under `apps/frontend/src`.
+
+| Folder | Contents |
+| --- | --- |
+| `app` | Router, Redux store, signed-in frame, and error pages; the only folder that connects features |
+| `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `TextField`, `PasswordField`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `ConfirmDialog` |
+| `components/brand` | `Logo` and the `DeliveryRoute` drawing |
+| `components/layout` | `AuthLayout` for signed-out pages, `MenuItem` for the signed-in menu, and `StatusScreen` for full-page states |
+| `features/<feature>` | Pages, components, API calls, and state that belong to one feature |
+| `hooks` | Shared hooks, including `useForm` |
+| `lib` | `api-client.ts`, the only code that calls `fetch` |
+| `config` | Route paths |
+
+`components`, `hooks`, and `lib` never import from `features`. Move a component from a feature to `components` when a second feature needs it.
+
+## Pages
+
+| Path | Who sees it |
+| --- | --- |
+| `/login`, `/forgot-password` | Signed-out users; signed-in users are sent on |
+| `/reset-password?token=...` | Anyone with an emailed link |
+| `/`, `/settings/passkeys`, `/settings/change-password` | Signed-in users; others go to sign in and then return |
+| `/settings` | Opens `/settings/passkeys` |
+| `/account/passkeys`, `/account/change-password` | Old addresses; they open the same page in settings |
+
+Signed-in pages share one menu in `app/AppLayout.tsx`: on the left from 768 px wide, and a bar at the bottom on smaller screens. Account pages are sections of `features/settings/SettingsLayout.tsx`.
+
+Signing out from the menu asks first. Use `ConfirmDialog` for actions that are easy to start by mistake or hard to undo, not for every form.
+
+Every role uses the same sign-in page. The API does not yet have an endpoint that returns the signed-in user's name, roles, and permissions, so the app cannot show them or adapt its menu to a role.
+
+## Session
+
+- `SessionGate` restores a saved session before any page renders. If the server cannot be reached, it keeps the session and offers a retry.
+- `usePasskeyLogin` offers passkeys in the username field's suggestions and through a button. A device handles one request at a time, so only one of them is active.
+- `withAccessToken` in `session.thunks.ts` must wrap every signed-in API call. It refreshes an expired token, and simultaneous calls share one refresh because a refresh token works only once.
+- `RequireSession` and `GuestOnly` only decide what to show. The backend enforces access.
+- Requests stop after 20 seconds and show a message.
+
+## Look and motion
+
+- Theme colors are named in `style.css`. Navy (`ink`) frames the app; high-visibility orange (`signal`) marks the main action and the active route. Use the names, not raw colors.
+- The parcel drawing follows NEXTWAY's journey: collection, sorting hub, delivery.
+- Signed-out pages show one form on a dark glass card. The `theme-night` class in `style.css` gives the color names dark values, so the same components work on both.
+- Animations are short, CSS only, and never delay a request or a click. They are turned off for users who prefer reduced motion. The city is the only exception to CSS.
+
+## The city behind the sign-in pages
+
+Why it exists and what it costs is in [ADR-0006](../adr/0006-live-city-behind-sign-in.md). The code is in `features/city-scene`; paths below start there unless they start with `scripts`.
+
+| Part | Job |
+| --- | --- |
+| `CityBackdrop.tsx`, `CityStage.tsx` | Decide when to show the city, the still picture, the pause button, and the flight after signing in |
+| `scene/create-city-scene.ts` | Camera, drawing loop, quality levels, and cleaning up |
+| `scene/delivery.ts`, `scene/vehicles.ts` | Bikes and vans, and their pickups and drop-offs |
+| `scene/materials.ts`, `scene/geometry.ts` | Sky, windows, water, traffic, and building shapes |
+| `scene/scenery.ts` | Dubai Fountain, palms, and aircraft warning lights |
+| `scripts/build-dubai-map.mjs` | Makes `data/dubai-map.json` from OpenStreetMap, including the delivery rounds |
+| `scripts/render-city-stills.mjs` | Makes the still pictures in `assets`; run it after changing the look |
+
+`app/RootLayout.tsx` places the city above the routes. That lets the flight play over the home page while home is already loading and usable. The scene is a separate download that starts after the form appears, and any failure leaves the still picture.
+
+## Adding a screen
+
+1. Create the page in `features/<feature>/pages`, built from `components/ui`.
+2. Put its API calls in `features/<feature>/api` and check the response shape.
+3. Add the path to `config/routes.ts`, the route to `app/router.tsx`, and a `MenuLink` to `app/AppLayout.tsx`. A new settings page goes in `SECTIONS` in `SettingsLayout.tsx` instead.
+4. Cover the user's flow in `tests/e2e`.

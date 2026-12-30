@@ -4,11 +4,13 @@ Status: the Prisma PostgreSQL schema and migrations implement the approved Phase
 
 ## Identity and access model
 
-The current identity model uses `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `user_permissions`, `refresh_tokens`, and `audit_logs`. MFA-specific schema and configuration are deferred to a later development sprint. Role and permission identifiers are data, not TypeScript enums, so additional roles (for example `ACCOUNT_ADMIN` or `AGENCY_ADMIN`) can be seeded or managed without changing authentication. Authorization is global in this phase; agency/tenant scoping is not implemented.
+The current identity model uses `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `user_permissions`, `refresh_tokens`, `passkeys`, `passkey_challenges`, and `audit_logs`. MFA-specific schema and configuration are deferred to a later development sprint. Role and permission identifiers are data, not TypeScript enums, so additional roles (for example `ACCOUNT_ADMIN` or `AGENCY_ADMIN`) can be seeded or managed without changing authentication. Authorization is global in this phase; agency/tenant scoping is not implemented.
 
 Prisma runtime access is in `apps/backend/src/db`; feature repositories there own database queries and persistence transactions. Application services remain in their feature modules and call repositories rather than Prisma Client directly. The Prisma schema, migration history, and seed are kept in `apps/backend/prisma`; generate a migration from schema changes in development and apply only checked-in migrations during deployment.
 
 `employee_code` is unique and database-generated from a PostgreSQL sequence starting at 1000 (`EMP-001000`, ...). User-role, role-permission, and user-permission pairs have unique constraints. User permission overrides are `GRANT` or `DENY`; a direct user `DENY` takes precedence over any role grant. The protected super-admin marker is data-driven and used to prevent non-super-admin delegation and removal of the last active super-admin.
+
+`passkeys` holds each user's registered public keys, with a name, a use counter, and when each was last used. `passkey_challenges` holds single-use values that a device must sign; a row is deleted when used, and expired rows are deleted when the next one is created.
 
 Refresh tokens have expiry, revocation, family, and replacement data for rotation and reuse detection; refresh/reset tokens are stored only as hashes. Audit metadata must never contain credentials. Audit retention and deletion are operational decisions and remain TBD.
 

@@ -1,15 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('shows the API connection status', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Application foundation' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('API connected');
-});
-
-test('reports an unavailable API', async ({ page }) => {
-  await page.route('**/api/health', (route) => route.abort());
-  await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('API unavailable');
+test('reaches the API through the frontend server', async ({ request }) => {
+  const response = await request.get('/api/health');
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toMatchObject({ success: true, data: { status: 'ok' } });
 });
 
 test('exposes the health endpoint in OpenAPI', async ({ request }) => {

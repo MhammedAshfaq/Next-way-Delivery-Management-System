@@ -1,22 +1,33 @@
-import { Module } from '@nestjs/common';
+import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { AuditModule } from './audit/audit.module';
-import { AuthModule } from './auth/auth.module';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { GlobalExceptionFilter } from './common/response/global-exception.filter';
+import { ResponseInterceptor } from './common/response/response.interceptor';
 import { validateEnvironment } from './config/environment';
-import { DbModule } from './db/db.module';
-import { HealthController } from './health.controller';
-import { RbacModule } from './rbac/rbac.module';
-import { UsersModule } from './users/users.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { HealthModule } from './modules/health/health.module';
+import { PasskeysModule } from './modules/passkeys/passkeys.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
-    DbModule,
-    AuditModule,
+    HealthModule,
     AuthModule,
-    RbacModule,
-    UsersModule,
+    PasskeysModule,
+    AdminModule,
   ],
-  controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    },
+    { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+  ],
 })
 export class AppModule {}

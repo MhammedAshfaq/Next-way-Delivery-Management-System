@@ -46,6 +46,26 @@ flowchart LR
 
 This logical view is not a dependency prescription or implemented topology. See [HLD](../design/high-level-design.md) and [Docker architecture](../devops/docker-architecture.md).
 
+The frontend's structure is described in [frontend architecture](frontend-architecture.md).
+
+## Backend source layout
+
+The project owner requested this layout on 2026-12-28. All paths are under `apps/backend/src`.
+
+| Folder | Contents |
+| --- | --- |
+| `modules/<feature>` | Module, controller, service, constants, `dto/request/`, `dto/response/`, and any guards or decorators the feature owns |
+| `transformers/<feature>` | One function per API, such as `loginTransformer`, that maps the result to its response DTO |
+| `types/<feature>` | TypeScript types shared between files |
+| `db/<feature>` | Repositories; the only code that uses Prisma |
+| `mailer` | Email delivery; infrastructure with no API of its own |
+| `common` | Response format, logging, and decorators that belong to no feature |
+| `config` | Environment validation |
+
+Modules are split by who uses the API. `modules/admin` holds everything super-admins and sub-admins do, with one folder per area (`users`, `roles`) and URLs under `/api/admin`. `modules/rbac` has no API; it only decides what a user may do. Delivery users' own actions will get a separate module. `db/<feature>` is named after the tables, so several modules can share a repository.
+
+Controllers pass the validated DTO and the request context (user, IP address, user agent) to the service and return its result. Services apply business rules, call repositories, and return response DTOs.
+
 ## Backend persistence boundary
 
 The approved identity/RBAC implementation uses `apps/backend/src/db` for Prisma runtime infrastructure and persistence repositories. Feature controllers call their feature application services, which own validation and business policy and delegate persistence to repositories under `db/auth`, `db/users`, `db/rbac`, and `db/audit`. Repositories own Prisma queries and persistence transactions; business rules should not be duplicated in controllers or repository adapters. No extra database-service layer sits between an application service and a repository.

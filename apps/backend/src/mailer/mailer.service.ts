@@ -1,6 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { Transporter } from 'nodemailer';
+import { ERROR_MESSAGES } from '../common/constants/messages.constants';
 
 @Injectable()
 export class MailerService {
@@ -34,7 +35,7 @@ export class MailerService {
 
   async sendPasswordReset(to: string, token: string): Promise<void> {
     if (!this.transporter || !this.from || !this.resetUrl) {
-      throw new ServiceUnavailableException('Password reset email is not configured');
+      throw new ServiceUnavailableException(ERROR_MESSAGES.AUTH.RESET_EMAIL_NOT_CONFIGURED);
     }
     const separator = this.resetUrl.includes('?') ? '&' : '?';
     const link = `${this.resetUrl}${separator}token=${encodeURIComponent(token)}`;

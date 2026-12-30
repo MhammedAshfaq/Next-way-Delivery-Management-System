@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PermissionEffect, Prisma, UserStatus } from '@prisma/client';
-import { AuditContext, AuditRepository } from '../audit/audit.repository';
+import { PermissionEffect, Prisma, Theme, UserStatus } from '@prisma/client';
+import { AuditContext } from '../../types/audit/audit.types';
+import { AuditRepository } from '../audit/audit.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { withUniqueConstraintTranslation } from '../repository-errors';
 
@@ -51,6 +52,16 @@ const permissionTargetArgs = {
 } satisfies Prisma.UserFindFirstArgs;
 
 type PermissionTarget = Prisma.UserGetPayload<typeof permissionTargetArgs>;
+
+const lockedUserArgs = {
+  select: {
+    status: true,
+    email: true,
+    roles: { select: { role: { select: { isSuperAdmin: true } } } },
+  },
+} satisfies Prisma.UserFindFirstArgs;
+
+type LockedUser = Prisma.UserGetPayload<typeof lockedUserArgs>;
 
 @Injectable()
 export class UsersRepository {
@@ -113,8 +124,13 @@ export class UsersRepository {
     page: number;
     limit: number;
     status?: UserStatus;
+    roleCode?: string;
   }): Promise<{ data: UserProfile[]; total: number }> {
-    const where = { deletedAt: null, ...(input.status ? { status: input.status } : {}) };
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      status: input.status,
+      ...(input.roleCode ? { roles: { some: { role: { code: input.roleCode } } } } : {}),
+    };
     const [data, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
@@ -149,14 +165,8 @@ export class UsersRepository {
     });
   }
 
-  async findProfileEmail(id: string): Promise<{ id: string; email: string | null } | null> {
-    return this.prisma.user.findFirst({
-      where: { id, deletedAt: null },
-      select: { id: true, email: true },
-    });
-  }
-
-  async updateProfile(input: {
+  /** Saves profile fields and status together. Fields left undefined are unchanged. */
+  async update(input: {
     id: string;
     data: {
       firstName?: string;
@@ -164,32 +174,53 @@ export class UsersRepository {
       mobileNumber?: string;
       email?: string | null;
       address?: string;
-      theme?: 'LIGHT' | 'DARK';
-      clearResetToken: boolean;
+      theme?: Theme;
+      status?: UserStatus;
     };
-    emailChanged: boolean;
     actorId: string;
     fields: string[];
     context: AuditContext;
-  }): Promise<UserProfile> {
+  }): Promise<
+    | { status: 'updated'; user: UserProfile }
+    | { status: 'not_found' }
+    | { status: 'last_active_super_admin' }
+  > {
+    const { email, status } = input.data;
+    const deactivates = status !== undefined && status !== UserStatus.ACTIVE;
     return withUniqueConstraintTranslation(() =>
       this.prisma.$transaction(async (transaction) => {
+        if (deactivates) {
+          await this.lockSuperAdminMembership(transaction);
+        }
+        const user = await this.lockUser(transaction, input.id);
+        if (!user) {
+          return { status: 'not_found' as const };
+        }
+        if (deactivates && (await this.isLastActiveSuperAdmin(transaction, user))) {
+          return { status: 'last_active_super_admin' as const };
+        }
+
+        const emailChanged = email !== undefined && email !== user.email;
         const updated = await transaction.user.update({
           where: { id: input.id },
           data: {
             firstName: input.data.firstName,
             lastName: input.data.lastName,
             mobileNumber: input.data.mobileNumber,
-            email: input.data.email,
+            email,
             address: input.data.address,
             theme: input.data.theme,
-            ...(input.data.clearResetToken
+            status,
+            ...(emailChanged
               ? { passwordResetTokenHash: null, passwordResetExpiresAt: null }
+              : {}),
+            ...(status === UserStatus.ACTIVE
+              ? { failedLoginAttempts: 0, lockedUntil: null }
               : {}),
           },
           select: userProfileSelect,
         });
-        if (input.emailChanged) {
+        if (emailChanged || deactivates) {
           await transaction.refreshToken.updateMany({
             where: { userId: input.id, revokedAt: null },
             data: { revokedAt: new Date() },
@@ -205,74 +236,54 @@ export class UsersRepository {
           },
           transaction,
         );
-        return updated;
+        if (status !== undefined && status !== user.status) {
+          await this.audit.record(
+            'users.status_changed',
+            {
+              actorUserId: input.actorId,
+              targetUserId: input.id,
+              ...input.context,
+              metadata: { status },
+            },
+            transaction,
+          );
+        }
+        return { status: 'updated' as const, user: updated };
       }),
     );
   }
 
-  async updateStatus(input: {
+  /** Keeps the row, so the username, mobile number and email stay reserved. */
+  async softDelete(input: {
     id: string;
-    status: UserStatus;
     actorId: string;
     context: AuditContext;
-  }): Promise<
-    | { status: 'updated'; user: UserProfile }
-    | { status: 'not_found' }
-    | { status: 'last_active_super_admin' }
-  > {
+  }): Promise<'deleted' | 'not_found' | 'last_active_super_admin'> {
     return this.prisma.$transaction(async (transaction) => {
-      const user = await transaction.user.findFirst({
-        where: { id: input.id, deletedAt: null },
-        include: { roles: { include: { role: { select: { isSuperAdmin: true } } } } },
-      });
+      await this.lockSuperAdminMembership(transaction);
+      const user = await this.lockUser(transaction, input.id);
       if (!user) {
-        return { status: 'not_found' as const };
+        return 'not_found' as const;
       }
-      if (
-        user.status === UserStatus.ACTIVE &&
-        input.status !== UserStatus.ACTIVE &&
-        user.roles.some(({ role }) => role.isSuperAdmin)
-      ) {
-        await this.lockSuperAdminMembership(transaction);
-        const count = await transaction.user.count({
-          where: {
-            status: UserStatus.ACTIVE,
-            deletedAt: null,
-            roles: { some: { role: { isSuperAdmin: true, isActive: true } } },
-          },
-        });
-        if (count <= 1) {
-          return { status: 'last_active_super_admin' as const };
-        }
+      if (await this.isLastActiveSuperAdmin(transaction, user)) {
+        return 'last_active_super_admin' as const;
       }
 
-      const updated = await transaction.user.update({
+      const deletedAt = new Date();
+      await transaction.user.update({
         where: { id: input.id },
-        data: {
-          status: input.status,
-          ...(input.status === UserStatus.ACTIVE
-            ? { failedLoginAttempts: 0, lockedUntil: null }
-            : {}),
-        },
-        select: userProfileSelect,
+        data: { deletedAt, passwordResetTokenHash: null, passwordResetExpiresAt: null },
       });
-      if (input.status !== UserStatus.ACTIVE) {
-        await transaction.refreshToken.updateMany({
-          where: { userId: input.id, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-      }
+      await transaction.refreshToken.updateMany({
+        where: { userId: input.id, revokedAt: null },
+        data: { revokedAt: deletedAt },
+      });
       await this.audit.record(
-        'users.status_changed',
-        {
-          actorUserId: input.actorId,
-          targetUserId: input.id,
-          ...input.context,
-          metadata: { status: input.status },
-        },
+        'users.deleted',
+        { actorUserId: input.actorId, targetUserId: input.id, ...input.context },
         transaction,
       );
-      return { status: 'updated' as const, user: updated };
+      return 'deleted' as const;
     });
   }
 
@@ -288,27 +299,13 @@ export class UsersRepository {
   > {
     return this.prisma.$transaction(async (transaction) => {
       await this.lockSuperAdminMembership(transaction);
-      const user = await transaction.user.findFirst({
-        where: { id: input.id, deletedAt: null },
-        include: { roles: { include: { role: { select: { isSuperAdmin: true } } } } },
-      });
+      const user = await this.lockUser(transaction, input.id);
       if (!user) {
         return { status: 'not_found' as const };
       }
-
-      const currentlySuperAdmin = user.roles.some(({ role }) => role.isSuperAdmin);
       const remainsSuperAdmin = input.roles.some(({ isSuperAdmin }) => isSuperAdmin);
-      if (user.status === UserStatus.ACTIVE && currentlySuperAdmin && !remainsSuperAdmin) {
-        const count = await transaction.user.count({
-          where: {
-            status: UserStatus.ACTIVE,
-            deletedAt: null,
-            roles: { some: { role: { isSuperAdmin: true, isActive: true } } },
-          },
-        });
-        if (count <= 1) {
-          return { status: 'last_active_super_admin' as const };
-        }
+      if (!remainsSuperAdmin && (await this.isLastActiveSuperAdmin(transaction, user))) {
+        return { status: 'last_active_super_admin' as const };
       }
 
       await transaction.userRole.deleteMany({ where: { userId: input.id } });
@@ -386,6 +383,35 @@ export class UsersRepository {
       );
       return updated;
     });
+  }
+
+  private async lockUser(
+    transaction: Prisma.TransactionClient,
+    id: string,
+  ): Promise<LockedUser | null> {
+    await transaction.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+    return transaction.user.findFirst({ where: { id, deletedAt: null }, ...lockedUserArgs });
+  }
+
+  /** Call lockSuperAdminMembership first, before lockUser, so the count cannot change. */
+  private async isLastActiveSuperAdmin(
+    transaction: Prisma.TransactionClient,
+    user: LockedUser,
+  ): Promise<boolean> {
+    if (
+      user.status !== UserStatus.ACTIVE ||
+      !user.roles.some(({ role }) => role.isSuperAdmin)
+    ) {
+      return false;
+    }
+    const count = await transaction.user.count({
+      where: {
+        status: UserStatus.ACTIVE,
+        deletedAt: null,
+        roles: { some: { role: { isSuperAdmin: true, isActive: true } } },
+      },
+    });
+    return count <= 1;
   }
 
   private async lockSuperAdminMembership(

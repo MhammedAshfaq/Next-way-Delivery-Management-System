@@ -8,7 +8,10 @@ export interface AppEnvironment extends Record<string, unknown> {
   SMTP_FROM?: string;
   PASSWORD_RESET_URL?: string;
   TRUST_PROXY_HOPS?: string;
+  WEB_APP_ORIGIN: string;
 }
+
+const LOCAL_WEB_APP_ORIGIN = 'http://localhost:5173';
 
 export function validateEnvironment(config: Record<string, unknown>): AppEnvironment {
   const databaseUrl = readRequired(config, 'DATABASE_URL');
@@ -54,7 +57,26 @@ export function validateEnvironment(config: Record<string, unknown>): AppEnviron
     }
   }
 
-  return config as AppEnvironment & Record<string, unknown>;
+  return { ...config, WEB_APP_ORIGIN: readWebAppOrigin(config) } as AppEnvironment;
+}
+
+/** Passkeys are bound to this address, so a wrong value would break every one of them. */
+function readWebAppOrigin(config: Record<string, unknown>): string {
+  if (!config.WEB_APP_ORIGIN && config.NODE_ENV !== 'production') {
+    return LOCAL_WEB_APP_ORIGIN;
+  }
+  const value = readRequired(config, 'WEB_APP_ORIGIN');
+  const { origin, protocol, hostname } = new URL(value);
+  if (origin !== value) {
+    throw new Error('WEB_APP_ORIGIN must be an address without a path, such as https://app.example.com');
+  }
+  if (protocol !== 'https:' && hostname !== 'localhost') {
+    throw new Error('WEB_APP_ORIGIN must use HTTPS outside local development');
+  }
+  if (/^[\d.]+$|^\[/.test(hostname)) {
+    throw new Error('WEB_APP_ORIGIN must use a domain name, because passkeys do not work on IP addresses');
+  }
+  return value;
 }
 
 function readRequired(config: Record<string, unknown>, key: string): string {

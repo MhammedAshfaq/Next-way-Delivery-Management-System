@@ -37,6 +37,7 @@ const roleDefinitions = [
       'users:create',
       'users:read',
       'users:update',
+      'users:delete',
       'users:assign-role',
       'users:assign-permission',
       'roles:read',

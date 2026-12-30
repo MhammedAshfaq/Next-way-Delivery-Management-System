@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.0"
   },
   "scripts": {
     "dev": "vite",
@@ -13,14 +13,20 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@reduxjs/toolkit": "^2.17.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-redux": "^9.3.3",
+    "react-router": "^8.5.5",
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
     "@playwright/test": "^1.55.0",
+    "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.9.0",

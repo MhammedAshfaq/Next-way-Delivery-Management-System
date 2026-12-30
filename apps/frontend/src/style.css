@@ -1,1 +1,153 @@
 @import "tailwindcss";
+
+/*
+ * NEXTWAY theme. Components use these names, never raw colors, so a change here restyles the app.
+ * Signal orange is the high-visibility color of delivery work: use it for the main action and the
+ * active route only, and always with ink text on it.
+ */
+@theme {
+  --color-ink: #10243e;
+  --color-ink-raised: #1b3557;
+  --color-ink-line: #34506f;
+  --color-on-ink: #ffffff;
+  --color-on-ink-muted: #b9c7d8;
+
+  --color-canvas: #f2f5f8;
+  --color-surface: #ffffff;
+  --color-body: #1c2b3d;
+  --color-muted: #52627a;
+  --color-line: #d6dde6;
+  --color-field: #7b8ba0;
+
+  --color-signal: #ff8534;
+  --color-signal-strong: #f56f16;
+  --color-on-signal: #10243e;
+  --color-focus: #1d6fd1;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fef1f0;
+  --color-success: #12704a;
+  --color-success-soft: #eaf7f0;
+  --color-info: #1c5a9e;
+  --color-info-soft: #eaf2fb;
+
+  --color-night: #0d0908;
+  --color-glass: rgb(26 18 17 / 0.8);
+
+  --animate-enter: enter 320ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --animate-fly-out: fly-out 900ms ease-out forwards;
+  --animate-notice: notice 200ms ease-out;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes fly-out {
+    30% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes notice {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+@layer base {
+  /* Keeps a focused field clear of the phone's bottom menu. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: 6rem;
+    }
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-body);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .on-ink :focus-visible {
+    outline-color: var(--color-signal);
+  }
+
+  /* The same color names for dark glass, so every component works on both without changes. */
+  .theme-night {
+    color-scheme: dark;
+    --color-ink: #ffffff;
+    --color-body: #f6eee8;
+    --color-muted: #d3c3b8;
+    --color-surface: rgb(12 7 6 / 0.55);
+    --color-canvas: rgb(255 238 224 / 0.1);
+    --color-line: rgb(255 226 204 / 0.2);
+    --color-field: #a18f84;
+    --color-focus: #ff8534;
+    --color-danger: #ffa79e;
+    --color-danger-soft: rgb(180 35 24 / 0.25);
+    --color-success: #7be0ae;
+    --color-success-soft: rgb(18 112 74 / 0.28);
+    --color-info: #9cc8ff;
+    --color-info-soft: rgb(28 90 158 / 0.3);
+  }
+}
+
+/*
+ * The delivery route drawing. The styles outside the media query are the finished state, which is
+ * what people who prefer reduced motion see. The journey plays once and then rests.
+ */
+@layer components {
+  .route-parcel {
+    offset-distance: 100%;
+    offset-rotate: 0deg;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .route-parcel {
+      animation: route-travel 4.2s ease-in-out;
+    }
+
+    .route-progress {
+      stroke-dasharray: 1;
+      animation: route-draw 4.2s ease-in-out;
+    }
+  }
+}
+
+/* Both pause at the sorting hub, which is 54% of the way along the path. */
+@keyframes route-travel {
+  0%,
+  8% {
+    offset-distance: 0%;
+  }
+  48%,
+  58% {
+    offset-distance: 54%;
+  }
+}
+
+@keyframes route-draw {
+  0%,
+  8% {
+    stroke-dashoffset: 1;
+  }
+  48%,
+  58% {
+    stroke-dashoffset: 0.46;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}

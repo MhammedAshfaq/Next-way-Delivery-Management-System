@@ -1,10 +1,10 @@
 # NEXTWAY
 
-Modular-monolith foundation with the approved Phase 2 identity and RBAC baseline. Delivery workflows, AI providers, queues, and production deployment are not implemented.
+Modular-monolith foundation with the approved Phase 2 identity and RBAC baseline, and the web pages for signing in and managing passwords. Delivery workflows, AI providers, queues, and production deployment are not implemented.
 
 ## Backend local development
 
-The backend is a NestJS modular monolith using Prisma and PostgreSQL. Use Node.js 22.12 or newer, npm, and Docker Desktop with Docker Compose v2. The API runs on your host with Node.js; this Compose project supplies isolated PostgreSQL, pgAdmin, and Redis services. You do not need a host-installed PostgreSQL server.
+The backend is a NestJS modular monolith using Prisma and PostgreSQL. Use Node.js 22.22 or newer, npm, and Docker Desktop with Docker Compose v2. The API runs on your host with Node.js; this Compose project supplies isolated PostgreSQL, pgAdmin, and Redis services. You do not need a host-installed PostgreSQL server.
 
 Install and configure the backend from its own directory:
 
@@ -43,7 +43,7 @@ npm run prisma:migrate:deploy
 npm run bootstrap:super-admin
 ```
 
-The bootstrap requires a unique admin username, email, mobile number, profile fields, and a 12–128 character password. It is safe to rerun: it will not replace an existing active super-admin. Login currently issues tokens after username/password validation; MFA is deferred to a later development sprint. SMTP settings are required for password reset emails.
+The bootstrap requires a unique admin username, email, mobile number, profile fields, and a 12–128 character password. It is safe to rerun: it will not replace an existing active super-admin. Login issues tokens after a valid username and password or a passkey; MFA is deferred to a later development sprint. SMTP settings are required for password reset emails.
 
 For schema changes, update `apps/backend/prisma/schema.prisma` and create a reviewed migration against a development database:
 
@@ -69,7 +69,7 @@ npm ci
 npm run dev
 ```
 
-Open the frontend at http://localhost:5173. Vite proxies `/api` to the backend; if port 5173 is occupied, Vite may choose another port.
+Open the frontend at http://localhost:5173 and sign in with the super-admin account created by the bootstrap. For password reset emails, set `PASSWORD_RESET_URL` to `http://localhost:5173/reset-password` along with the SMTP settings. See the [frontend architecture](docs/architecture/frontend-architecture.md) for how the app is organized. Vite proxies `/api` to the backend; if port 5173 is occupied, Vite may choose another port.
 
 To run the built backend instead of watch mode, run `npm run build` and then `npm run start` from `apps/backend`.
 
