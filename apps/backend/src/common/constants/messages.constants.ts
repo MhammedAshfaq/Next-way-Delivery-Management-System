@@ -67,6 +67,8 @@ export const ERROR_MESSAGES = {
     REGISTRATION_FAILED: 'The passkey could not be verified. Start again.',
     DUPLICATE: 'This passkey is already registered',
     NOT_FOUND: 'Passkey not found',
+    // Returned in `error.details`, so it starts with the field name like the other details.
+    NAME_BLANK: 'name must not be blank',
   },
   USERS: {
     NOT_FOUND: 'User not found',

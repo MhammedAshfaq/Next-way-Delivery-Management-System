@@ -54,11 +54,9 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto, client: ClientContext): Promise<TokenResponseDto> {
-    console.log("dto", dto);
     const user = await this.authRepository.findLoginUser(
       dto.username.trim().toLowerCase(),
     );
-    console.log("user", user);
     if (!user) {
       // Spend the same time as a real check so timing does not reveal unknown usernames or emails.
       await this.passwordHasher.verifyUnknownUser(dto.password);

@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
 import { IsObject, IsString, Matches, MaxLength } from 'class-validator';
+import { ERROR_MESSAGES } from '../../../../common/constants/messages.constants';
 import { PASSKEY_NAME_MAX_LENGTH } from '../../passkeys.constants';
 
 export class RegisterPasskeyDto {
   @ApiProperty({ example: 'My iPhone', maxLength: PASSKEY_NAME_MAX_LENGTH })
   @IsString()
-  @Matches(/\S/, { message: 'name must not be blank' })
+  @Matches(/\S/, { message: ERROR_MESSAGES.PASSKEYS.NAME_BLANK })
   @MaxLength(PASSKEY_NAME_MAX_LENGTH)
   name!: string;
 
