@@ -73,7 +73,6 @@ export class PasskeysService {
       userVerification: "required",
       timeout: PASSKEY_LOGIN_TTL_MS,
     });
-    console.log("loginOptions generated", { options });
     await this.passkeysRepository.saveChallenge({
       challenge: options.challenge,
       purpose: "LOGIN",

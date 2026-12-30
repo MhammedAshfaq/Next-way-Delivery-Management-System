@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { PasskeyChallengePurpose, Prisma } from '@prisma/client';
-import { AuditContext } from '../../types/audit/audit.types';
-import { AuditRepository } from '../audit/audit.repository';
-import { PrismaService } from '../prisma/prisma.service';
-import { withUniqueConstraintTranslation } from '../repository-errors';
+import { Injectable } from "@nestjs/common";
+import { PasskeyChallengePurpose, Prisma } from "@prisma/client";
+import { AuditContext } from "../../types/audit/audit.types";
+import { AuditRepository } from "../audit/audit.repository";
+import { PrismaService } from "../prisma/prisma.service";
+import { withUniqueConstraintTranslation } from "../repository-errors";
 
 const passkeySummaryArgs = {
   select: { id: true, name: true, createdAt: true, lastUsedAt: true },
@@ -29,7 +29,9 @@ const registrationUserArgs = {
   },
 } satisfies Prisma.UserDefaultArgs;
 
-export type PasskeySummary = Prisma.PasskeyGetPayload<typeof passkeySummaryArgs>;
+export type PasskeySummary = Prisma.PasskeyGetPayload<
+  typeof passkeySummaryArgs
+>;
 export type LoginPasskey = Prisma.PasskeyGetPayload<typeof loginPasskeyArgs>;
 type RegistrationUser = Prisma.UserGetPayload<typeof registrationUserArgs>;
 
@@ -46,9 +48,10 @@ export class PasskeysRepository {
     expiresAt: Date;
     userId?: string;
   }): Promise<void> {
-    console.log('Saving challenge', input); // Debug log to trace challenge saving
     // Most login challenges are never used, so each new one clears out those that expired.
-    await this.prisma.passkeyChallenge.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    await this.prisma.passkeyChallenge.deleteMany({
+      where: { expiresAt: { lte: new Date() } },
+    });
     await this.prisma.passkeyChallenge.create({ data: input });
   }
 
@@ -79,7 +82,11 @@ export class PasskeysRepository {
   }
 
   /** Returns false when the passkey was removed or used by another login in the meantime. */
-  async recordUse(id: string, previousCounter: bigint, counter: number): Promise<boolean> {
+  async recordUse(
+    id: string,
+    previousCounter: bigint,
+    counter: number,
+  ): Promise<boolean> {
     const result = await this.prisma.passkey.updateMany({
       where: { id, counter: previousCounter },
       data: { counter, lastUsedAt: new Date() },
@@ -90,7 +97,7 @@ export class PasskeysRepository {
   findManyByUser(userId: string): Promise<PasskeySummary[]> {
     return this.prisma.passkey.findMany({
       where: { userId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       ...passkeySummaryArgs,
     });
   }
@@ -108,9 +115,12 @@ export class PasskeysRepository {
   ): Promise<PasskeySummary> {
     return withUniqueConstraintTranslation(() =>
       this.prisma.$transaction(async (transaction) => {
-        const passkey = await transaction.passkey.create({ data, ...passkeySummaryArgs });
+        const passkey = await transaction.passkey.create({
+          data,
+          ...passkeySummaryArgs,
+        });
         await this.audit.record(
-          'auth.passkey.added',
+          "auth.passkey.added",
           { ...context, metadata: { passkeyId: passkey.id } },
           transaction,
         );
@@ -119,14 +129,20 @@ export class PasskeysRepository {
     );
   }
 
-  async remove(id: string, userId: string, context: AuditContext): Promise<boolean> {
+  async remove(
+    id: string,
+    userId: string,
+    context: AuditContext,
+  ): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {
-      const result = await transaction.passkey.deleteMany({ where: { id, userId } });
+      const result = await transaction.passkey.deleteMany({
+        where: { id, userId },
+      });
       if (result.count !== 1) {
         return false;
       }
       await this.audit.record(
-        'auth.passkey.removed',
+        "auth.passkey.removed",
         { ...context, metadata: { passkeyId: id } },
         transaction,
       );

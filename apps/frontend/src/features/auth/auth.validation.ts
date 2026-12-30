@@ -3,7 +3,6 @@ import type { FormErrors } from '../../hooks/useForm';
 // These limits mirror the backend's auth.constants.ts and DTOs, which stay authoritative.
 export const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 128;
-const USERNAME_MAX_LENGTH = 64;
 const EMAIL_MAX_LENGTH = 320;
 const PASSKEY_NAME_MAX_LENGTH = 60;
 const RESET_TOKEN_MIN_LENGTH = 32;
@@ -11,6 +10,7 @@ const RESET_TOKEN_MAX_LENGTH = 128;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface LoginValues {
+  /** A username or an email address. */
   username: string;
   password: string;
 }
@@ -36,8 +36,8 @@ export interface AddPasskeyValues {
 export function validateLogin({ username, password }: LoginValues): FormErrors<LoginValues> {
   return {
     username: !username.trim()
-      ? 'Enter your username'
-      : maxLengthError(username, USERNAME_MAX_LENGTH),
+      ? 'Enter your username or email'
+      : maxLengthError(username, EMAIL_MAX_LENGTH),
     password: validateExistingPassword(password, 'Enter your password'),
   };
 }

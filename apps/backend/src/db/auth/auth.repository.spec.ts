@@ -5,6 +5,24 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthRepository, RefreshSession } from './auth.repository';
 
 describe('AuthRepository', () => {
+  it.each([
+    ['admin', { username: 'admin', deletedAt: null }],
+    ['admin@example.com', { email: 'admin@example.com', deletedAt: null }],
+  ])('finds the user signing in as %s', async (usernameOrEmail, where) => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthRepository,
+        { provide: PrismaService, useValue: { user: { findFirst } } },
+        { provide: AuditRepository, useValue: {} },
+      ],
+    }).compile();
+
+    await moduleRef.get(AuthRepository).findLoginUser(usernameOrEmail);
+
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where }));
+  });
+
   it('rotates an active refresh session', async () => {
     const transaction = {
       ...lockedActiveUser(),

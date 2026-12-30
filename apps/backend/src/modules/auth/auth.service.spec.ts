@@ -98,7 +98,9 @@ describe('AuthService', () => {
   it('spends the same effort on an unknown username', async () => {
     repository.findLoginUser.mockResolvedValue(null);
 
-    await expect(auth.login(credentials, {})).rejects.toThrow('Invalid username or password');
+    await expect(auth.login(credentials, {})).rejects.toThrow(
+      'Invalid username, email or password',
+    );
     expect(passwordHasher.verifyUnknownUser).toHaveBeenCalledWith('a-password');
   });
 
@@ -124,7 +126,9 @@ describe('AuthService', () => {
   it('rejects a blocked account even with the correct password', async () => {
     repository.findLoginUser.mockResolvedValue({ ...activeUser, status: 'BLOCKED' });
 
-    await expect(auth.login(credentials, {})).rejects.toThrow('Invalid username or password');
+    await expect(auth.login(credentials, {})).rejects.toThrow(
+      'Invalid username, email or password',
+    );
     expect(repository.issueTokens).not.toHaveBeenCalled();
     expect(repository.recordFailedLogin).not.toHaveBeenCalled();
   });
@@ -132,7 +136,9 @@ describe('AuthService', () => {
   it('rejects login when the account changed during verification', async () => {
     repository.issueTokens.mockResolvedValue(false);
 
-    await expect(auth.login(credentials, {})).rejects.toThrow('Invalid username or password');
+    await expect(auth.login(credentials, {})).rejects.toThrow(
+      'Invalid username, email or password',
+    );
     expect(audit.record).toHaveBeenCalledWith('auth.login.failed', expect.anything());
   });
 

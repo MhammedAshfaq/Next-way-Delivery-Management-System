@@ -46,7 +46,7 @@ All paths below are under `/api`. There is no public registration endpoint. Prot
 
 | Method and path | Access | Behavior |
 | --- | --- | --- |
-| `POST /auth/login` | Public | Verify username/password and immediately issue short-lived access and refresh tokens. |
+| `POST /auth/login` | Public | Verify `username` and `password` and immediately issue short-lived access and refresh tokens. `username` takes a username or an email address, in any letter case. |
 | `POST /auth/refresh` | Refresh token in JSON body | Rotate the refresh token; detect reuse and revoke the token family. |
 | `POST /auth/logout` | Authenticated | Revoke the presented refresh session and its access tokens. |
 | `POST /auth/change-password` | Authenticated | Verify current password, change it, and revoke existing refresh sessions. |

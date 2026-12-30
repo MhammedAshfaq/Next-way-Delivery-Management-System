@@ -50,7 +50,7 @@ export const ERROR_MESSAGES = {
   },
   AUTH: {
     // Used for every failed login except a locked account, so the cause is not revealed.
-    INVALID_CREDENTIALS: 'Invalid username or password',
+    INVALID_CREDENTIALS: 'Invalid username, email or password',
     ACCOUNT_LOCKED: (minutes: number) =>
       `Account locked after too many failed login attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
     INVALID_CURRENT_PASSWORD: 'Invalid current password',

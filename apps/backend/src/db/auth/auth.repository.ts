@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma, RefreshToken } from '@prisma/client';
-import { AuditContext } from '../../types/audit/audit.types';
-import { SessionContext } from '../../types/auth/request-context.types';
-import { AuditRepository } from '../audit/audit.repository';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable } from "@nestjs/common";
+import { Prisma, RefreshToken } from "@prisma/client";
+import { AuditContext } from "../../types/audit/audit.types";
+import { SessionContext } from "../../types/auth/request-context.types";
+import { AuditRepository } from "../audit/audit.repository";
+import { PrismaService } from "../prisma/prisma.service";
 
 const loginUserArgs = {
   select: {
@@ -26,9 +26,15 @@ export class AuthRepository {
     private readonly audit: AuditRepository,
   ) {}
 
-  findLoginUser(username: string): Promise<LoginUser | null> {
+  /** Takes a lowercase username or email. Usernames cannot contain "@", so the two never mix. */
+  findLoginUser(usernameOrEmail: string): Promise<LoginUser | null> {
     return this.prisma.user.findFirst({
-      where: { username, deletedAt: null },
+      where: {
+        ...(usernameOrEmail.includes("@")
+          ? { email: usernameOrEmail }
+          : { username: usernameOrEmail }),
+        deletedAt: null,
+      },
       ...loginUserArgs,
     });
   }
@@ -45,7 +51,7 @@ export class AuthRepository {
     nextHash: string;
     expiresAt: Date;
     session: SessionContext;
-  }): Promise<'rotated' | 'reused' | 'invalid'> {
+  }): Promise<"rotated" | "reused" | "invalid"> {
     const { existing, session } = input;
     const now = new Date();
     return this.prisma.$transaction(async (transaction) => {
@@ -62,7 +68,7 @@ export class AuthRepository {
             data: { revokedAt: now },
           });
           await this.audit.record(
-            'auth.refresh.reuse_detected',
+            "auth.refresh.reuse_detected",
             {
               targetUserId: existing.userId,
               ipAddress: session.ipAddress,
@@ -71,21 +77,21 @@ export class AuthRepository {
             },
             transaction,
           );
-          return 'reused';
+          return "reused";
         }
         await transaction.refreshToken.updateMany({
           where: { id: existing.id, revokedAt: null },
           data: { revokedAt: now },
         });
-        return 'invalid';
+        return "invalid";
       }
 
-      if (user?.status !== 'ACTIVE' || user.deletedAt) {
+      if (user?.status !== "ACTIVE" || user.deletedAt) {
         await transaction.refreshToken.updateMany({
           where: { familyId: existing.familyId, revokedAt: null },
           data: { revokedAt: now },
         });
-        return 'invalid';
+        return "invalid";
       }
 
       const claimed = await transaction.refreshToken.updateMany({
@@ -98,7 +104,7 @@ export class AuthRepository {
           data: { revokedAt: now },
         });
         await this.audit.record(
-          'auth.refresh.reuse_detected',
+          "auth.refresh.reuse_detected",
           {
             targetUserId: existing.userId,
             ipAddress: session.ipAddress,
@@ -107,7 +113,7 @@ export class AuthRepository {
           },
           transaction,
         );
-        return 'reused';
+        return "reused";
       }
 
       await transaction.refreshToken.create({
@@ -127,7 +133,7 @@ export class AuthRepository {
         data: { replacedById: input.nextId },
       });
       await this.audit.record(
-        'auth.token.refreshed',
+        "auth.token.refreshed",
         {
           actorUserId: existing.userId,
           targetUserId: existing.userId,
@@ -136,7 +142,7 @@ export class AuthRepository {
         },
         transaction,
       );
-      return 'rotated';
+      return "rotated";
     });
   }
 
@@ -159,7 +165,9 @@ export class AuthRepository {
     });
   }
 
-  async findUserPassword(userId: string): Promise<{ id: string; passwordHash: string } | null> {
+  async findUserPassword(
+    userId: string,
+  ): Promise<{ id: string; passwordHash: string } | null> {
     return this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, passwordHash: true },
@@ -186,17 +194,23 @@ export class AuthRepository {
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await this.audit.record('auth.password.changed', {
-        actorUserId: userId,
-        targetUserId: userId,
-        ...context,
-      }, transaction);
+      await this.audit.record(
+        "auth.password.changed",
+        {
+          actorUserId: userId,
+          targetUserId: userId,
+          ...context,
+        },
+        transaction,
+      );
     });
   }
 
-  findEligiblePasswordResetUser(email: string): Promise<{ id: string; email: string | null } | null> {
+  findEligiblePasswordResetUser(
+    email: string,
+  ): Promise<{ id: string; email: string | null } | null> {
     return this.prisma.user.findFirst({
-      where: { email, status: 'ACTIVE', deletedAt: null },
+      where: { email, status: "ACTIVE", deletedAt: null },
       select: { id: true, email: true },
     });
   }
@@ -206,7 +220,7 @@ export class AuthRepository {
       where: {
         passwordResetTokenHash: tokenHash,
         passwordResetExpiresAt: { gt: new Date() },
-        status: 'ACTIVE',
+        status: "ACTIVE",
         deletedAt: null,
       },
       select: { id: true },
@@ -224,19 +238,25 @@ export class AuthRepository {
     const result = await this.prisma.user.updateMany({
       where: {
         id: userId,
-        status: 'ACTIVE',
+        status: "ACTIVE",
         deletedAt: null,
         OR: [
           { passwordResetExpiresAt: null },
           { passwordResetExpiresAt: { lte: latestReplaceableExpiry } },
         ],
       },
-      data: { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt },
+      data: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: expiresAt,
+      },
     });
     return result.count === 1;
   }
 
-  async clearPasswordResetToken(userId: string, tokenHash: string): Promise<void> {
+  async clearPasswordResetToken(
+    userId: string,
+    tokenHash: string,
+  ): Promise<void> {
     await this.prisma.user.updateMany({
       where: { id: userId, passwordResetTokenHash: tokenHash },
       data: { passwordResetTokenHash: null, passwordResetExpiresAt: null },
@@ -256,7 +276,7 @@ export class AuthRepository {
           id: input.userId,
           passwordResetTokenHash: input.tokenHash,
           passwordResetExpiresAt: { gt: now },
-          status: 'ACTIVE',
+          status: "ACTIVE",
           deletedAt: null,
         },
         data: {
@@ -275,7 +295,7 @@ export class AuthRepository {
         data: { revokedAt: now },
       });
       await this.audit.record(
-        'auth.password_reset.completed',
+        "auth.password_reset.completed",
         { targetUserId: input.userId, ...input.context },
         transaction,
       );
@@ -283,11 +303,14 @@ export class AuthRepository {
     });
   }
 
-  findActiveSessionUser(userId: string, familyId: string): Promise<{ id: string } | null> {
+  findActiveSessionUser(
+    userId: string,
+    familyId: string,
+  ): Promise<{ id: string } | null> {
     return this.prisma.user.findFirst({
       where: {
         id: userId,
-        status: 'ACTIVE',
+        status: "ACTIVE",
         deletedAt: null,
         refreshTokens: {
           some: { familyId, revokedAt: null, expiresAt: { gt: new Date() } },
@@ -315,7 +338,7 @@ export class AuthRepository {
         where: {
           id: input.userId,
           passwordHash: input.passwordHash,
-          status: 'ACTIVE',
+          status: "ACTIVE",
           deletedAt: null,
           OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
         },
@@ -335,17 +358,25 @@ export class AuthRepository {
           expiresAt: input.expiresAt,
         },
       });
-      await this.audit.record(input.eventType, {
-        actorUserId: input.userId,
-        targetUserId: input.userId,
-        ipAddress: input.session.ipAddress,
-        userAgent: input.session.userAgent,
-      }, transaction);
+      await this.audit.record(
+        input.eventType,
+        {
+          actorUserId: input.userId,
+          targetUserId: input.userId,
+          ipAddress: input.session.ipAddress,
+          userAgent: input.session.userAgent,
+        },
+        transaction,
+      );
       return true;
     });
   }
 
-  async recordFailedLogin(userId: string, threshold: number, lockMs: number): Promise<void> {
+  async recordFailedLogin(
+    userId: string,
+    threshold: number,
+    lockMs: number,
+  ): Promise<void> {
     const now = new Date();
     // An expired lock starts a fresh set of attempts.
     await this.prisma.user.updateMany({
@@ -353,7 +384,7 @@ export class AuthRepository {
       data: { failedLoginAttempts: 0, lockedUntil: null },
     });
     await this.prisma.user.updateMany({
-      where: { id: userId, status: 'ACTIVE', deletedAt: null },
+      where: { id: userId, status: "ACTIVE", deletedAt: null },
       data: { failedLoginAttempts: { increment: 1 } },
     });
     await this.prisma.user.updateMany({

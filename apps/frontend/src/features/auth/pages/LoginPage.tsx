@@ -2,6 +2,7 @@ import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useAppDispatch, useAppSelector } from '../../../app/store';
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
+import { Icon } from '../../../components/ui/Icon';
 import { PageHeading } from '../../../components/ui/PageHeading';
 import { PasswordField } from '../../../components/ui/PasswordField';
 import { TextField } from '../../../components/ui/TextField';
@@ -39,7 +40,9 @@ export function LoginPage() {
 
   return (
     <div className="motion-safe:animate-enter">
-      <PageHeading title="Sign in" description="Use the username your administrator gave you." />
+      <div className="text-center">
+        <PageHeading title="Sign in" />
+      </div>
       <AuthForm
         onSubmit={(event) => {
           passkey.clearError();
@@ -53,29 +56,41 @@ export function LoginPage() {
       >
         <TextField
           {...field('username')}
-          label="Username"
+          label="Username or email"
           // "webauthn" makes the browser list passkeys with its suggestions for this field.
           autoComplete="username webauthn"
           autoCapitalize="none"
           spellCheck={false}
         />
-        <PasswordField {...field('password')} label="Password" autoComplete="current-password" />
+        <PasswordField
+          {...field('password')}
+          label="Password"
+          autoComplete="current-password"
+          labelAction={<TextLink to={ROUTES.forgotPassword}>Forgot password?</TextLink>}
+        />
       </AuthForm>
       {browserSupportsWebAuthn() && (
-        <Button
-          variant="secondary"
-          onClick={() => void passkey.signIn()}
-          isLoading={passkey.isSigningIn}
-          loadingLabel="Waiting for your device…"
-          disabled={isSubmitting}
-          className="mt-3 min-h-12 w-full"
-        >
-          Sign in with a passkey
-        </Button>
+        <>
+          <div className="my-5 flex items-center gap-3 text-sm text-muted">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => void passkey.signIn()}
+            isLoading={passkey.isSigningIn}
+            loadingLabel="Waiting for your device…"
+            // The full name for screen readers; the loading label replaces it while waiting.
+            aria-label={passkey.isSigningIn ? undefined : 'Sign in with a passkey'}
+            disabled={isSubmitting}
+            className="min-h-12 w-full"
+          >
+            <Icon name="passkey" />
+            Passkey
+          </Button>
+        </>
       )}
-      <p className="mt-5">
-        <TextLink to={ROUTES.forgotPassword}>Forgot your password?</TextLink>
-      </p>
     </div>
   );
 }

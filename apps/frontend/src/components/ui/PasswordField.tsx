@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './Icon';
 import { TextField, type TextFieldProps } from './TextField';
 
 type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'trailing'>;
@@ -18,9 +19,9 @@ export function PasswordField(props: PasswordFieldProps) {
           type="button"
           onClick={() => setIsVisible((current) => !current)}
           aria-label={`${isVisible ? 'Hide' : 'Show'} ${props.label.toLowerCase()}`}
-          className="min-h-9 rounded-md px-2.5 text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink"
+          className="flex size-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
-          {isVisible ? 'Hide' : 'Show'}
+          <Icon name={isVisible ? 'eyeOff' : 'eye'} />
         </button>
       }
     />

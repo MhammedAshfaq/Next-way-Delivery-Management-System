@@ -38,7 +38,7 @@ test('checks required fields before calling the API', async ({ page }) => {
   const api = await mockAuthApi(page);
   await page.goto('/login');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByText('Enter your username')).toBeVisible();
+  await expect(page.getByText('Enter your username or email')).toBeVisible();
   await expect(page.getByText('Enter your password')).toBeVisible();
   await expect(page.getByLabel('Username')).toBeFocused();
   expect(api.calls.login).toBeUndefined();
@@ -48,7 +48,7 @@ test('shows why sign-in failed', async ({ page }) => {
   const api = await mockAuthApi(page);
   await page.goto('/login');
   for (const failure of [
-    { status: 401, message: 'Invalid username or password' },
+    { status: 401, message: 'Invalid username, email or password' },
     { status: 423, message: 'Account locked after too many failed login attempts.' },
     { status: 429, message: 'Too many requests. Please try again later.' },
   ]) {
@@ -57,6 +57,20 @@ test('shows why sign-in failed', async ({ page }) => {
     await expect(page.getByRole('alert')).toHaveText(failure.message);
   }
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+});
+
+test('signs in with an email address', async ({ page }) => {
+  const api = await mockAuthApi(page);
+  await page.goto('/login');
+  const email = page.getByLabel('Username or email');
+  await email.fill(' ops.admin@example.com ');
+  // Tab must skip the reset link, which is drawn between the two fields.
+  await email.press('Tab');
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+  await page.keyboard.type(PASSWORD);
+  await page.keyboard.press('Enter');
+  await expect(homeHeading(page)).toBeVisible();
+  expect(api.calls.login).toEqual([{ username: 'ops.admin@example.com', password: PASSWORD }]);
 });
 
 test('sends one request when the form is submitted twice', async ({ page }) => {
@@ -130,7 +144,7 @@ test('changes the password and asks for a new sign-in', async ({ page }) => {
 test('requests a reset link without revealing whether the account exists', async ({ page }) => {
   const api = await mockAuthApi(page);
   await page.goto('/login');
-  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
 
   api.fail('forgot-password', { status: 503, message: 'Password reset email is not configured' });
   await page.getByLabel('Email address').fill('someone@example.com');

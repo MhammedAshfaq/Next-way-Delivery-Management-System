@@ -119,6 +119,12 @@ async function seed(): Promise<void> {
     mobileNumber: required('BOOTSTRAP_ADMIN_MOBILE').replace(/[\s()-]/g, ''),
     address: required('BOOTSTRAP_ADMIN_ADDRESS').trim(),
   };
+  // The same rule as CreateUserDto. Login treats anything containing "@" as an email address.
+  if (!/^[a-z0-9._-]{3,64}$/.test(admin.username)) {
+    throw new SeedConfigurationError(
+      'BOOTSTRAP_ADMIN_USERNAME must be 3 to 64 letters, numbers, dots, dashes, or underscores',
+    );
+  }
   if (admin.password.length < 12 || admin.password.length > 128) {
     throw new SeedConfigurationError(
       'BOOTSTRAP_ADMIN_PASSWORD must be between 12 and 128 characters',
