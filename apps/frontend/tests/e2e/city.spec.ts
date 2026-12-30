@@ -19,6 +19,9 @@ async function pretendGraphicsCard(page: Page): Promise<void> {
 }
 
 test('plays the live city, pauses it, and removes it after signing in', async ({ page, baseURL }) => {
+  // Drawing without a graphics card can block the page for seconds, most of all on CI machines.
+  test.slow();
+  const expectSlowly = expect.configure({ timeout: 20_000 });
   const otherSites: string[] = [];
   page.on('request', (request) => {
     if (/^https?:/.test(request.url()) && !request.url().startsWith(`${baseURL}/`)) {
@@ -28,15 +31,15 @@ test('plays the live city, pauses it, and removes it after signing in', async ({
   await pretendGraphicsCard(page);
   await mockAuthApi(page);
   await page.goto('/login');
-  // Drawing without a graphics card is slow, so this waits for as long as the test may take.
+  // This waits for as long as the test may take.
   await page.getByRole('button', { name: 'Pause background animation' }).click();
-  await expect(page.getByRole('button', { name: 'Play background animation' })).toBeVisible();
+  await expectSlowly(page.getByRole('button', { name: 'Play background animation' })).toBeVisible();
   await expect(page.getByTestId('live-city').locator('canvas')).toBeAttached();
   expect(otherSites).toEqual([]);
 
   await signIn(page);
-  await expect(homeHeading(page)).toBeVisible();
-  await expect(page.getByTestId('live-city')).toHaveCount(0);
+  await expectSlowly(homeHeading(page)).toBeVisible();
+  await expectSlowly(page.getByTestId('live-city')).toHaveCount(0);
 });
 
 test('signs in while the city cannot be loaded', async ({ page }) => {
