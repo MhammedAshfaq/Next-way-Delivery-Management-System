@@ -26,6 +26,9 @@ export class ApiError extends UserFacingError {
   }
 }
 
+/** What the address names does not exist, so trying again cannot help. */
+export class NotFoundError extends UserFacingError {}
+
 interface ApiEnvelope {
   success: boolean;
   message: string;

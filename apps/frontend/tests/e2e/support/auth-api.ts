@@ -18,7 +18,7 @@ const SESSION_ENDPOINTS = ['login', 'refresh', 'passkeys/login'];
 const CHALLENGE = 'c'.repeat(43);
 
 /** Answers the auth API inside the browser, so tests need no database or accounts. */
-export async function mockAuthApi(page: Page): Promise<MockApi> {
+export async function mockAuthApi(page: Page, permissions: string[] = []): Promise<MockApi> {
   const calls: Record<string, unknown[]> = {};
   const failures = new Map<string, Failure>();
   let passkeys: { id: string; name: string; createdAt: string; lastUsedAt: null }[] = [];
@@ -39,7 +39,7 @@ export async function mockAuthApi(page: Page): Promise<MockApi> {
       if (method === 'PATCH') {
         ({ theme } = body as { theme: string });
       }
-      return { username: 'ops.admin', firstName: 'Ops', lastName: 'Admin', theme };
+      return { username: 'ops.admin', firstName: 'Ops', lastName: 'Admin', theme, permissions };
     }
     if (endpoint === 'passkeys/login/options') {
       return { options: { challenge: CHALLENGE, rpId: 'localhost', userVerification: 'required' } };
@@ -107,14 +107,15 @@ export async function signIn(page: Page): Promise<void> {
 }
 
 export async function signOut(page: Page): Promise<void> {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign out' }).click();
+  // In the menu on wide screens, and in the navbar on phones.
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
 }
 
 export const homeHeading = (page: Page) => page.getByRole('heading', { name: 'You’re signed in' });
 export const loginHeading = (page: Page) => page.getByRole('heading', { name: 'Sign in' });
 
-function reply(route: Route, status: number, message: string, data: unknown): Promise<void> {
+export function reply(route: Route, status: number, message: string, data: unknown): Promise<void> {
   const success = status < 400;
   return route.fulfill({
     status,

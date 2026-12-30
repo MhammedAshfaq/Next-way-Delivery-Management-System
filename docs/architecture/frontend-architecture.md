@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Status: sign-in, password and passkey pages, and the signed-in frame are implemented. Delivery and administration screens are not. Decisions are recorded in [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) and [ADR-0006](../adr/0006-live-city-behind-sign-in.md).
+Status: sign-in, password and passkey pages, the signed-in frame, and the users and admins pages are implemented. Delivery and other administration screens are not. Decisions are recorded in [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) and [ADR-0006](../adr/0006-live-city-behind-sign-in.md).
 
 ## Source layout
 
@@ -9,12 +9,12 @@ All paths are under `apps/frontend/src`.
 | Folder | Contents |
 | --- | --- |
 | `app` | Router, Redux store, signed-in frame, and error pages; the only folder that connects features |
-| `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `TextField`, `PasswordField`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `ConfirmDialog` |
+| `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `IconButton`, `IconLink`, `TextField`, `PasswordField`, `SelectField`, `SearchField`, `DataTable`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `LoadState`, `Pagination`, `ConfirmDialog` |
 | `components/brand` | `Logo` and the `DeliveryRoute` drawing |
-| `components/layout` | `AuthLayout` for signed-out pages, `Navbar`, `MenuItem`, and `SidebarResizer` for signed-in pages, and `StatusScreen` for full-page states |
+| `components/layout` | `AuthLayout` for signed-out pages, `Navbar`, `MenuItem`, `PageTabs`, and `SidebarResizer` for signed-in pages, and `StatusScreen` for full-page states |
 | `features/<feature>` | Pages, components, API calls, and state that belong to one feature |
 | `hooks` | Shared hooks, including `useForm` |
-| `lib` | `api-client.ts`, the only code that calls `fetch`, and `theme.ts`, which applies light or dark mode |
+| `lib` | `api-client.ts`, the only code that calls `fetch`; `theme.ts`, which applies light or dark mode; and `validation.ts`, the email and password rules that forms share |
 | `config` | Route paths |
 
 `components`, `hooks`, and `lib` never import from `features`. Move a component from a feature to `components` when a second feature needs it.
@@ -26,18 +26,27 @@ All paths are under `apps/frontend/src`.
 | `/login`, `/forgot-password` | Signed-out users; signed-in users are sent on |
 | `/reset-password?token=...` | Anyone with an emailed link |
 | `/`, `/settings/passkeys`, `/settings/change-password` | Signed-in users; others go to sign in and then return |
+| `/users` | Everyone who is not an admin. The menu shows it to users with `users:read` |
+| `/users/admins` | The Admins tab beside it, with the same columns |
+| `/users/new` | Linked for anyone who may create at least one role. The form offers only those roles, never Super Admin |
+| `/users/:id` | Details of a user or admin, opened from their code or name |
+| `/users/:id/edit` | Linked for users with `users:update`; for admins, only super-admins |
+| Anything else | "No page at this address". `/users/report` counts too: the API refuses `report` as an id, and the user pages show the same message inside the frame |
+| `/notifications` | Signed-in users. Always empty for now; what creates a notification, and its API, are TBD |
 | `/settings` | Opens `/settings/passkeys` |
 | `/account/passkeys`, `/account/change-password` | Old addresses; they open the same page in settings |
 
-Signed-in pages share one navbar and one menu in `app/AppLayout.tsx`. The menu is on the left from 768 px wide, and a bar at the bottom on smaller screens. The navbar shows the page name, or the logo on small screens, and in the right corner a light or dark mode button and the user's first and last name.
+Signed-in pages share one navbar and one menu in `app/AppLayout.tsx`. The menu is on the left from 768 px wide, and a bar at the bottom on smaller screens. The navbar shows the page name, or the logo on small screens, and in the right corner a light or dark mode button and the user's first and last name (first name only on small screens). Notifications and Sign out are at the bottom of the left menu, and in the navbar on small screens.
 
 Users can drag the left menu's right edge to resize it, or focus the edge and use the arrow keys. A narrow menu, or the button in the navbar, shows icons only. `useSidebar` keeps the choice in `localStorage`, so it belongs to the browser and not to the account.
+
+Build a list page from `SearchField`, `DataTable`, and `Pagination`, with `useListParams` keeping the page and search text in the address. `features/users/components/UserListView.tsx` is the example: the feature supplies only its columns and API call.
 
 Account pages are sections of `features/settings/SettingsLayout.tsx`.
 
 Signing out from the menu asks first. Use `ConfirmDialog` for actions that are easy to start by mistake or hard to undo, not for every form.
 
-Every role uses the same sign-in page. `GET /auth/me` returns the signed-in user's names and theme. The API does not yet return their roles and permissions, so the app cannot adapt its menu to a role.
+Every role uses the same sign-in page. `GET /auth/me` returns the signed-in user's names, theme, and permissions. Pages read them with `useSignedInUser` and decide what to show with `hasPermission`; the backend enforces access. Pages load their data with `useAuthorizedLoad` and show `LoadState` until it arrives.
 
 ## Session
 

@@ -9,20 +9,27 @@ import { UsersRepository } from '../../../db/users/users.repository';
 import { PasswordHasher } from '../../auth/password-hasher.service';
 import { RbacService } from '../../rbac/rbac.service';
 import { AdminUsersService } from './admin-users.service';
+import { CreateUserDto } from './dto/request/create-user.dto';
+import { ListUsersDto } from './dto/request/list-users.dto';
 import { UpdateUserDto } from './dto/request/update-user.dto';
 
 describe('AdminUsersService', () => {
   const repository = {
     list: jest.fn(),
+    findProfile: jest.fn(),
+    findAdmin: jest.fn(),
     update: jest.fn(),
     softDelete: jest.fn(),
-    findPermissionTarget: jest.fn(),
+    create: jest.fn(),
     replacePermissions: jest.fn(),
   };
   const rbac = {
+    getPermissions: jest.fn(),
     assertCanManageUser: jest.fn(),
     assertCanChangeAccess: jest.fn(),
     assertCanDelegatePermissions: jest.fn(),
+    getNewUserAccess: jest.fn(),
+    getPermissionOverrides: jest.fn(),
   };
   const users = new AdminUsersService(
     repository as unknown as UsersRepository,
@@ -33,31 +40,124 @@ describe('AdminUsersService', () => {
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('passes the role and status filters to the query', async () => {
+  it('passes the search, role, and status filters to the query', async () => {
     repository.list.mockResolvedValue({ data: [], total: 0 });
 
-    await users.list({ page: 1, limit: 25, role: 'DELIVERY_USER', status: UserStatus.INACTIVE });
+    await users.list(
+      {
+        pagination: { page: 1, pageSize: 25 },
+        search: 'sara',
+        role: 'DELIVERY_USER',
+        status: UserStatus.INACTIVE,
+      },
+      actor,
+    );
 
     expect(repository.list).toHaveBeenCalledWith({
       page: 1,
-      limit: 25,
+      pageSize: 25,
+      search: 'sara',
       roleCode: 'DELIVERY_USER',
       status: UserStatus.INACTIVE,
     });
   });
 
-  it('requires authority over overrides that a replacement removes', async () => {
-    repository.findPermissionTarget.mockResolvedValue({
-      roles: [],
-      permissionOverrides: [{ permission: { name: 'users:create' } }],
-    });
-    rbac.assertCanDelegatePermissions.mockRejectedValue(new ForbiddenException());
+  it('returns a user with their permissions and whether they are an admin', async () => {
+    const user = { id: 'user-id', roles: [], permissionOverrides: [], passwordHash: 'secret' };
+    repository.findProfile.mockResolvedValue(user);
+    repository.findAdmin.mockResolvedValue(null);
+    rbac.getPermissions.mockResolvedValue(['deliveries:read']);
+    const details = await users.getById('user-id');
+    expect(details).toMatchObject({ permissions: ['deliveries:read'], isAdmin: false });
+    expect(details).not.toHaveProperty('passwordHash');
 
-    await expect(
-      users.replacePermissions('user-id', { permissions: [] }, actor),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(rbac.assertCanDelegatePermissions).toHaveBeenCalledWith('actor-id', ['users:create']);
-    expect(repository.replacePermissions).not.toHaveBeenCalled();
+    repository.findAdmin.mockResolvedValue(user);
+    await expect(users.getById('user-id')).resolves.toMatchObject({ isAdmin: true });
+
+    repository.findProfile.mockResolvedValue(null);
+    await expect(users.getById('user-id')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lists users or admins, 20 per page, and leaves the caller out of the admins', async () => {
+    const parse = (body: unknown): Promise<ListUsersDto> =>
+      new ValidationPipe({ transform: true }).transform(body, {
+        type: 'body',
+        metatype: ListUsersDto,
+      });
+    repository.list.mockResolvedValue({ data: [], total: 0 });
+
+    await expect(users.list(await parse({ type: 'admins' }), actor)).resolves.toEqual({
+      items: [],
+      page: 1,
+      pageSize: 20,
+      total: 0,
+    });
+    expect(repository.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isAdmin: true, excludedId: 'actor-id' }),
+    );
+    await users.list(await parse({ type: 'users' }), actor);
+    expect(repository.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isAdmin: false, excludedId: undefined }),
+    );
+    await users.list(await parse({}), actor);
+    expect(repository.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isAdmin: undefined, excludedId: undefined }),
+    );
+
+    await expect(parse({ type: 'everyone' })).rejects.toThrow();
+    await expect(parse({ search: 'x'.repeat(101) })).rejects.toThrow();
+    await expect(parse({ pagination: { page: 2 } })).resolves.toMatchObject({
+      pagination: { page: 2, pageSize: 20 },
+    });
+    for (const pagination of [{ pageSize: 101 }, { page: 0 }, { page: null }, null, [], 'x']) {
+      await expect(parse({ pagination })).rejects.toThrow();
+    }
+  });
+
+  it('creates nobody when the role or permissions are refused', async () => {
+    rbac.getNewUserAccess.mockRejectedValue(new ForbiddenException());
+    const dto = { role: 'SUB_ADMIN', permissionNames: ['*'] } as CreateUserDto;
+    await expect(users.create(dto, actor)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(rbac.getNewUserAccess).toHaveBeenCalledWith('actor-id', 'SUB_ADMIN', ['*']);
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  describe('replacePermissions', () => {
+    const replace = () =>
+      users.replacePermissions('user-id', { permissionNames: ['users:read'] }, actor);
+
+    it('saves the differences from what the roles give', async () => {
+      const overrides = [{ id: 'permission-id', name: 'users:read', effect: 'GRANT' }];
+      const roles = [{ role: { id: 'role-id', isSuperAdmin: false } }];
+      repository.findProfile.mockResolvedValue({ roles });
+      rbac.getPermissionOverrides.mockResolvedValue(overrides);
+      repository.replacePermissions.mockResolvedValue({ roles, permissionOverrides: [] });
+
+      await replace();
+      expect(rbac.getPermissionOverrides).toHaveBeenCalledWith(
+        'actor-id',
+        ['role-id'],
+        ['users:read'],
+      );
+      expect(repository.replacePermissions).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'user-id', permissions: overrides, actorId: 'actor-id' }),
+      );
+    });
+
+    it('refuses unknown users, super-admins, and actors without the authority', async () => {
+      repository.findProfile.mockResolvedValueOnce(null);
+      await expect(replace()).rejects.toBeInstanceOf(NotFoundException);
+
+      repository.findProfile.mockResolvedValueOnce({ roles: [{ role: { isSuperAdmin: true } }] });
+      await expect(replace()).rejects.toThrow('super-admin cannot be changed');
+
+      repository.findProfile.mockResolvedValue({ roles: [] });
+      rbac.assertCanChangeAccess.mockRejectedValueOnce(new ForbiddenException());
+      await expect(replace()).rejects.toBeInstanceOf(ForbiddenException);
+      rbac.assertCanDelegatePermissions.mockRejectedValueOnce(new ForbiddenException());
+      await expect(replace()).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.replacePermissions).not.toHaveBeenCalled();
+    });
   });
 
   describe('update', () => {

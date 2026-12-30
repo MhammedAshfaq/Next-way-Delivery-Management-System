@@ -1,21 +1,13 @@
-import { PermissionEffect } from '@prisma/client';
-import { Type } from 'class-transformer';
-import { ArrayUnique, IsArray, IsEnum, IsString, Matches, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsString, Matches, MaxLength } from 'class-validator';
 import { PERMISSION_NAME_PATTERN } from '../../../../rbac/rbac.constants';
 
-export class UserPermissionDto {
-  @IsString()
-  @Matches(PERMISSION_NAME_PATTERN)
-  permissionName!: string;
-
-  @IsEnum(PermissionEffect)
-  effect!: PermissionEffect;
-}
-
 export class ReplaceUserPermissionsDto {
+  /** Everything the user may do. Permissions of their role that are missing here are taken away. */
   @IsArray()
-  @ArrayUnique((item: UserPermissionDto) => item.permissionName)
-  @ValidateNested({ each: true })
-  @Type(() => UserPermissionDto)
-  permissions!: UserPermissionDto[];
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(128, { each: true })
+  @Matches(PERMISSION_NAME_PATTERN, { each: true })
+  permissionNames!: string[];
 }

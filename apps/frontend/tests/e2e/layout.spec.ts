@@ -107,6 +107,25 @@ test('shows the page name and the user’s name in the navbar', async ({ page })
   await expect(navbar(page).getByText('Change password')).toBeVisible();
 });
 
+test('opens notifications from the menu, or from the navbar on a phone', async ({ page }) => {
+  await mockAuthApi(page);
+  await openHome(page);
+  const inMenu = menu(page).getByRole('link', { name: 'Notifications' });
+  const inNavbar = navbar(page).getByRole('link', { name: 'Notifications' });
+  await expect(inNavbar).toBeHidden();
+  await inMenu.click();
+  await expect(page).toHaveURL('/notifications');
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByText('No notifications yet')).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await expect(inMenu).toBeHidden();
+  await inNavbar.click();
+  await expect(page).toHaveURL('/notifications');
+  await expect(navbar(page).getByText('Ops Admin')).toBeVisible();
+});
+
 test('keeps working when the name cannot be loaded', async ({ page }) => {
   const api = await mockAuthApi(page);
   api.fail('me', { status: 500, message: 'Internal server error' });
@@ -125,6 +144,8 @@ test('shows the logo, name, mode button, and bottom bar on a phone', async ({ pa
   await expect(navbar(page).getByRole('link', { name: 'NEXTWAY home' })).toBeVisible();
   await expect(navbar(page).getByText('Ops Admin')).toBeVisible();
   await expect(navbar(page).getByRole('button', { name: 'Use dark mode' })).toBeVisible();
+  await expect(navbar(page).getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 });
+  await expect(menu(page).getByRole('button', { name: 'Sign out' })).toBeHidden();
   await expect(edge(page)).toBeHidden();
   await expect(menu(page).getByText('Settings')).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(

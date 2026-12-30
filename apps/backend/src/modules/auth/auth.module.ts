@@ -6,6 +6,7 @@ import { ERROR_MESSAGES } from '../../common/constants/messages.constants';
 import { DbModule } from '../../db/db.module';
 import { MailerModule } from '../../mailer/mailer.module';
 import { AuditModule } from '../audit/audit.module';
+import { RbacModule } from '../rbac/rbac.module';
 import { JWT_AUDIENCE, JWT_ISSUER } from './auth.constants';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -18,6 +19,7 @@ import { SecurityCryptoService } from './security-crypto.service';
     DbModule,
     AuditModule,
     MailerModule,
+    RbacModule,
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 30 }],
       errorMessage: ERROR_MESSAGES.COMMON.TOO_MANY_REQUESTS,

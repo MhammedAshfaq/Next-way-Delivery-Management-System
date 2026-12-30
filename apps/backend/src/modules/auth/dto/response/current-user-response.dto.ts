@@ -13,4 +13,11 @@ export class CurrentUserResponseDto {
 
   @ApiProperty({ enum: Theme })
   theme!: Theme;
+
+  @ApiProperty({
+    type: [String],
+    example: ['deliveries:read'],
+    description: 'For deciding what to show. Every endpoint still checks permissions itself.',
+  })
+  permissions!: string[];
 }

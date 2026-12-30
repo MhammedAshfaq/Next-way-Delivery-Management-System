@@ -1,13 +1,16 @@
 import type { FormErrors } from '../../hooks/useForm';
+import {
+  EMAIL_MAX_LENGTH,
+  emailError,
+  maxLengthError,
+  newPasswordError,
+  PASSWORD_MAX_LENGTH,
+} from '../../lib/validation';
 
-// These limits mirror the backend's auth.constants.ts and DTOs, which stay authoritative.
-export const PASSWORD_MIN_LENGTH = 12;
-const PASSWORD_MAX_LENGTH = 128;
-const EMAIL_MAX_LENGTH = 320;
+// These limits mirror the backend's DTOs, which stay authoritative.
 const PASSKEY_NAME_MAX_LENGTH = 60;
 const RESET_TOKEN_MIN_LENGTH = 32;
 const RESET_TOKEN_MAX_LENGTH = 128;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface LoginValues {
   /** A username or an email address. */
@@ -45,15 +48,7 @@ export function validateLogin({ username, password }: LoginValues): FormErrors<L
 export function validateForgotPassword({
   email,
 }: ForgotPasswordValues): FormErrors<ForgotPasswordValues> {
-  const address = email.trim();
-  if (!address) {
-    return { email: 'Enter your email address' };
-  }
-  return {
-    email: EMAIL_PATTERN.test(address)
-      ? maxLengthError(address, EMAIL_MAX_LENGTH)
-      : 'Enter a valid email address, such as name@example.com',
-  };
+  return { email: email.trim() ? emailError(email) : 'Enter your email address' };
 }
 
 export function validateNewPassword({
@@ -61,10 +56,7 @@ export function validateNewPassword({
   confirmPassword,
 }: NewPasswordValues): FormErrors<NewPasswordValues> {
   return {
-    newPassword:
-      newPassword.length < PASSWORD_MIN_LENGTH
-        ? `Use at least ${PASSWORD_MIN_LENGTH} characters`
-        : maxLengthError(newPassword, PASSWORD_MAX_LENGTH),
+    newPassword: newPasswordError(newPassword),
     confirmPassword: !confirmPassword
       ? 'Enter the new password again'
       : confirmPassword !== newPassword
@@ -109,8 +101,4 @@ export function isResetTokenWellFormed(token: string): boolean {
 
 function validateExistingPassword(password: string, emptyMessage: string): string | undefined {
   return password ? maxLengthError(password, PASSWORD_MAX_LENGTH) : emptyMessage;
-}
-
-function maxLengthError(value: string, max: number): string | undefined {
-  return value.length > max ? `Use ${max} characters or fewer` : undefined;
 }

@@ -18,6 +18,7 @@ export class AdminPermissionsController {
   @Get()
   @RequirePermissions('roles:read')
   @ApiResult({
+    summary: 'List every permission that exists',
     message: SUCCESS_MESSAGES.RBAC.PERMISSIONS_LISTED,
     type: PermissionResponseDto,
     isArray: true,

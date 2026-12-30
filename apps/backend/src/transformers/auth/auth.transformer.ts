@@ -18,20 +18,27 @@ export function refreshTransformer(accessToken: string, refreshToken: string): T
   return mapTokens(accessToken, refreshToken);
 }
 
-export function getCurrentUserTransformer(user: CurrentUser): CurrentUserResponseDto {
-  return mapCurrentUser(user);
+export function getCurrentUserTransformer(
+  user: CurrentUser,
+  permissions: string[],
+): CurrentUserResponseDto {
+  return mapCurrentUser(user, permissions);
 }
 
-export function updateCurrentUserTransformer(user: CurrentUser): CurrentUserResponseDto {
-  return mapCurrentUser(user);
+export function updateCurrentUserTransformer(
+  user: CurrentUser,
+  permissions: string[],
+): CurrentUserResponseDto {
+  return mapCurrentUser(user, permissions);
 }
 
-function mapCurrentUser(user: CurrentUser): CurrentUserResponseDto {
+function mapCurrentUser(user: CurrentUser, permissions: string[]): CurrentUserResponseDto {
   return {
     username: user.username,
     firstName: user.firstName,
     lastName: user.lastName,
     theme: user.theme,
+    permissions,
   };
 }
 

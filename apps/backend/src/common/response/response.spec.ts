@@ -25,13 +25,13 @@ class CreateDto {
 @Controller()
 class ExampleController {
   @Post('items')
-  @ApiResult({ status: HttpStatus.CREATED, message: 'Item created' })
+  @ApiResult({ summary: 'Create', status: HttpStatus.CREATED, message: 'Item created' })
   create(@Body() body: CreateDto): CreateDto {
     return body;
   }
 
   @Post('actions')
-  @ApiResult({ message: 'Action done' })
+  @ApiResult({ summary: 'Act', message: 'Action done' })
   act(): void {}
 
   @Get('conflict')
