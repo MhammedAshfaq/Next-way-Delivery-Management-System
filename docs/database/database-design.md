@@ -8,7 +8,9 @@ The current identity model uses `users`, `roles`, `permissions`, `user_roles`, `
 
 Prisma runtime access is in `apps/backend/src/db`; feature repositories there own database queries and persistence transactions. Application services remain in their feature modules and call repositories rather than Prisma Client directly. The Prisma schema, migration history, and seed are kept in `apps/backend/prisma`; generate a migration from schema changes in development and apply only checked-in migrations during deployment.
 
-`employee_code` is unique and database-generated from a PostgreSQL sequence starting at 1000 (`EMP-001000`, ...). User-role, role-permission, and user-permission pairs have unique constraints. User permission overrides are `GRANT` or `DENY`; a direct user `DENY` takes precedence over any role grant. The protected super-admin marker is data-driven and used to prevent non-super-admin delegation and removal of the last active super-admin.
+`employee_code` is unique and database-generated from a PostgreSQL sequence starting at 1000 (`EMP-001000`, ...). The user list search finds text anywhere in the employee code, first and last name, username, or email. `users_search_idx`, a trigram index from the `pg_trgm` extension, serves it; the unique indexes only find exact values. Searches of one or two letters cannot use it and read the whole table. The mobile number is not searched, so it is not in this index.
+
+User-role, role-permission, and user-permission pairs have unique constraints. User permission overrides are `GRANT` or `DENY`; a direct user `DENY` takes precedence over any role grant. The protected super-admin marker is data-driven and used to prevent non-super-admin delegation and removal of the last active super-admin.
 
 `passkeys` holds each user's registered public keys, with a name, a use counter, and when each was last used. `passkey_challenges` holds single-use values that a device must sign; a row is deleted when used, and expired rows are deleted when the next one is created.
 

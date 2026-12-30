@@ -54,6 +54,8 @@ model User {
   passkeyChallenges      PasskeyChallenge[]
 
   @@index([status, deletedAt])
+  /// Finds text anywhere in these fields, for the search in UsersRepository.list. Needs pg_trgm.
+  @@index([employeeCode(ops: raw("gin_trgm_ops")), firstName(ops: raw("gin_trgm_ops")), lastName(ops: raw("gin_trgm_ops")), username(ops: raw("gin_trgm_ops")), email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_search_idx")
   @@map("users")
 }
 
