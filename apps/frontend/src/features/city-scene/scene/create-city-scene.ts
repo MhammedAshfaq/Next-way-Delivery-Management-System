@@ -265,8 +265,7 @@ export async function createCityScene({
   }
 
   advance(0);
-  // Prepares shaders in the background where supported, so typing never stutters.
-  await renderer.compileAsync(scene, camera);
+  await prepareShaders(renderer, scene, camera, composer);
   if (signal.aborted) {
     dispose();
     return null;
@@ -335,6 +334,42 @@ function buildCity(map: CityMap, uniforms: SceneUniforms, vehicles: Vector3[]): 
   moon.position.set(500, 700, 900);
   scene.add(new HemisphereLight('#c3bcc8', '#ff9a52', 1.4), moon);
   return scene;
+}
+
+/**
+ * Prepares shaders in the background where supported, so typing never stutters. A shader made for
+ * the canvas does not fit the composer's off-screen picture, and one that is missing at the first
+ * drawing freezes the page, for seconds on a first visit. So with a composer this prepares both:
+ * lower quality levels draw straight to the canvas.
+ */
+async function prepareShaders(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+  composer: EffectComposer | null,
+): Promise<void> {
+  await renderer.compileAsync(scene, camera);
+  if (!composer) {
+    return;
+  }
+  const quad = new PlaneGeometry(2, 2);
+  const glow = new Scene();
+  for (const pass of composer.passes) {
+    if (pass instanceof UnrealBloomPass) {
+      for (const material of [
+        pass.materialHighPassFilter,
+        ...pass.separableBlurMaterials,
+        pass.compositeMaterial,
+        pass.blendMaterial,
+      ]) {
+        glow.add(new Mesh(quad, material));
+      }
+    }
+  }
+  renderer.setRenderTarget(composer.renderTarget1);
+  const ready = [renderer.compileAsync(scene, camera), renderer.compileAsync(glow, camera)];
+  renderer.setRenderTarget(null);
+  await Promise.all(ready);
 }
 
 function createComposer(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
