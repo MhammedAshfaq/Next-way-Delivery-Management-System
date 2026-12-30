@@ -12,7 +12,7 @@ The proposed system is intended to support this operation. Detailed business goa
 
 | Term | Meaning in this document |
 | --- | --- |
-| Client / agent | The party from whom NEXTWAY collects consignments and to whom COD proceeds are settled. |
+| Client / agent | The party from whom NEXTWAY collects consignments and to whom COD proceeds are settled. The system calls them **merchant** everywhere. |
 | NEXTWAY staff | Staff who enter consignment details. Specific job roles and permissions are TBD. |
 | Collection staff | NEXTWAY team members who collect consignments; their relationship to delivery staff is TBD. |
 | Delivery staff | NEXTWAY's own staff who deliver consignments and mark successful deliveries complete. |

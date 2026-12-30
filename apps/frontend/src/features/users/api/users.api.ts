@@ -1,4 +1,5 @@
-import { ApiError, apiRequest, NotFoundError } from '../../../lib/api-client';
+import { apiRequest, apiRequestById } from '../../../lib/api-client';
+import { isRecord, type ListPage, parseListPage } from '../../../lib/parse';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
 
@@ -8,6 +9,7 @@ export interface User {
   username: string;
   firstName: string;
   lastName: string;
+  mobileCountryCode: string;
   mobileNumber: string;
   email: string | null;
   address: string;
@@ -21,13 +23,6 @@ export interface UserDetails extends User {
   permissions: string[];
   /** Only a super-admin can change an admin. */
   isAdmin: boolean;
-}
-
-export interface UserList {
-  items: User[];
-  page: number;
-  pageSize: number;
-  total: number;
 }
 
 export interface ListQuery {
@@ -64,6 +59,7 @@ interface NewUser {
   lastName: string;
   username: string;
   password: string;
+  mobileCountryCode: string;
   mobileNumber: string;
   email: string;
   address: string;
@@ -72,6 +68,8 @@ interface NewUser {
 export interface UpdateUserRequest {
   firstName?: string;
   lastName?: string;
+  /** Sent together with `mobileNumber`. */
+  mobileCountryCode?: string;
   mobileNumber?: string;
   email?: string | null;
   address?: string;
@@ -81,21 +79,14 @@ export interface UpdateUserRequest {
 const PATH = '/admin/users';
 
 export const usersApi = {
-  list: async (body: ListQuery, accessToken: string, signal: AbortSignal): Promise<UserList> =>
-    parseUserList(
+  list: async (body: ListQuery, accessToken: string, signal: AbortSignal): Promise<ListPage<User>> =>
+    parseListPage(
       await apiRequest<unknown>(`${PATH}/list`, { method: 'POST', body, accessToken, signal }),
+      parseUser,
     ),
 
   get: async (id: string, accessToken: string, signal: AbortSignal): Promise<UserDetails> => {
-    const data = await apiRequest<unknown>(`${PATH}/${id}`, { accessToken, signal }).catch(
-      (error: unknown) => {
-        // The id comes from the address. A mistyped one is refused (400), a deleted one is gone (404).
-        if (error instanceof ApiError && (error.status === 400 || error.status === 404)) {
-          throw new NotFoundError(error.message);
-        }
-        throw error;
-      },
-    );
+    const data = await apiRequestById<unknown>(`${PATH}/${id}`, { accessToken, signal });
     if (isRecord(data) && isStringList(data.permissions) && typeof data.isAdmin === 'boolean') {
       const { permissions, isAdmin } = data;
       return { ...parseUser(data), permissions, isAdmin };
@@ -151,24 +142,6 @@ function parsePermission(data: unknown): AssignablePermission {
   throw new Error('The API returned an unexpected permission');
 }
 
-function isRecord(data: unknown): data is Record<string, unknown> {
-  return typeof data === 'object' && data !== null;
-}
-
-function parseUserList(data: unknown): UserList {
-  if (
-    isRecord(data) &&
-    Array.isArray(data.items) &&
-    typeof data.page === 'number' &&
-    typeof data.pageSize === 'number' &&
-    typeof data.total === 'number'
-  ) {
-    const { items, page, pageSize, total } = data;
-    return { items: items.map(parseUser), page, pageSize, total };
-  }
-  throw new Error('The API returned an unexpected user list');
-}
-
 function parseUser(data: unknown): User {
   if (
     isRecord(data) &&
@@ -177,6 +150,7 @@ function parseUser(data: unknown): User {
     typeof data.username === 'string' &&
     typeof data.firstName === 'string' &&
     typeof data.lastName === 'string' &&
+    typeof data.mobileCountryCode === 'string' &&
     typeof data.mobileNumber === 'string' &&
     (data.email === null || typeof data.email === 'string') &&
     typeof data.address === 'string' &&
@@ -192,6 +166,7 @@ function parseUser(data: unknown): User {
       username: data.username,
       firstName: data.firstName,
       lastName: data.lastName,
+      mobileCountryCode: data.mobileCountryCode,
       mobileNumber: data.mobileNumber,
       email: data.email,
       address: data.address,

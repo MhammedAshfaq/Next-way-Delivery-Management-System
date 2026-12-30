@@ -35,6 +35,13 @@ export const SUCCESS_MESSAGES = {
     ROLES_UPDATED: 'User roles updated successfully',
     PERMISSIONS_UPDATED: 'User permissions updated successfully',
   },
+  MERCHANTS: {
+    CREATED: 'Merchant created successfully',
+    LISTED: 'Merchants retrieved successfully',
+    RETRIEVED: 'Merchant retrieved successfully',
+    UPDATED: 'Merchant updated successfully',
+    DELETED: 'Merchant deleted successfully',
+  },
   RBAC: {
     ROLES_LISTED: 'Roles retrieved successfully',
     ROLE_CREATED: 'Role created successfully',
@@ -84,6 +91,12 @@ export const ERROR_MESSAGES = {
     SUPER_ADMIN_PERMISSIONS: 'The permissions of a super-admin cannot be changed',
     PERMISSIONS_ONLY_FOR_SUB_ADMIN:
       'permissionNames is required for a sub-admin and cannot be used with other roles',
+  },
+  MERCHANTS: {
+    NOT_FOUND: 'Merchant not found',
+    NO_FIELDS_TO_UPDATE: 'At least one field is required',
+    INVALID_TAX_NUMBER: (label = 'Tax number', format = 'a valid number') =>
+      `${label} must be ${format}`,
   },
   RBAC: {
     INSUFFICIENT_PERMISSIONS: 'Insufficient permissions',

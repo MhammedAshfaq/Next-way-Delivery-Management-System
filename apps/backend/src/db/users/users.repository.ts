@@ -6,11 +6,13 @@ import { AssignableRole, PermissionOverride } from '../../types/rbac/rbac.types'
 import { AuditRepository } from '../audit/audit.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { withUniqueConstraintTranslation } from '../repository-errors';
+import { containsEachWord } from '../search-filter';
 
 export const userProfileSelect = {
   id: true,
   employeeCode: true,
   username: true,
+  mobileCountryCode: true,
   mobileNumber: true,
   firstName: true,
   lastName: true,
@@ -86,22 +88,16 @@ const isAdminFilter: Prisma.UserWhereInput = {
 };
 
 /** Every word must appear in one of the fields, so "sara khan" finds a first and last name. */
-function searchFilters(search = ''): Prisma.UserWhereInput[] {
-  const words = search.split(/\s+/).filter(Boolean);
-  return words.map((word) => {
-    // Prisma does not escape these, and LIKE reads them as wildcards.
-    const contains = word.replace(/[\\%_]/g, '\\$&');
-    const matches = { contains, mode: Prisma.QueryMode.insensitive };
-    return {
-      OR: [
-        { employeeCode: matches },
-        { firstName: matches },
-        { lastName: matches },
-        { username: matches },
-        { email: matches },
-      ],
-    };
-  });
+function searchFilters(search?: string): Prisma.UserWhereInput[] {
+  return containsEachWord(search).map((matches) => ({
+    OR: [
+      { employeeCode: matches },
+      { firstName: matches },
+      { lastName: matches },
+      { username: matches },
+      { email: matches },
+    ],
+  }));
 }
 
 @Injectable()
@@ -113,6 +109,7 @@ export class UsersRepository {
 
   async create(input: {
     username: string;
+    mobileCountryCode: string;
     mobileNumber: string;
     passwordHash: string;
     firstName: string;
@@ -132,6 +129,7 @@ export class UsersRepository {
         const user = await transaction.user.create({
           data: {
             username: input.username,
+            mobileCountryCode: input.mobileCountryCode,
             mobileNumber: input.mobileNumber,
             passwordHash: input.passwordHash,
             firstName: input.firstName,
@@ -228,6 +226,7 @@ export class UsersRepository {
     data: {
       firstName?: string;
       lastName?: string;
+      mobileCountryCode?: string;
       mobileNumber?: string;
       email?: string | null;
       address?: string;
@@ -263,6 +262,7 @@ export class UsersRepository {
           data: {
             firstName: input.data.firstName,
             lastName: input.data.lastName,
+            mobileCountryCode: input.data.mobileCountryCode,
             mobileNumber: input.data.mobileNumber,
             email,
             address: input.data.address,

@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Status: sign-in, password and passkey pages, the signed-in frame, and the users and admins pages are implemented. Delivery and other administration screens are not. Decisions are recorded in [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) and [ADR-0006](../adr/0006-live-city-behind-sign-in.md).
+Status: sign-in, password and passkey pages, the signed-in frame, and the users, admins, and merchants pages are implemented. Delivery and other administration screens are not. Decisions are recorded in [ADR-0004](../adr/0004-react-frontend-and-browser-session.md) and [ADR-0006](../adr/0006-live-city-behind-sign-in.md).
 
 ## Source layout
 
@@ -9,13 +9,14 @@ All paths are under `apps/frontend/src`.
 | Folder | Contents |
 | --- | --- |
 | `app` | Router, Redux store, signed-in frame, and error pages; the only folder that connects features |
-| `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `IconButton`, `IconLink`, `TextField`, `PasswordField`, `SelectField`, `SearchField`, `DataTable`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `LoadState`, `Pagination`, `ConfirmDialog` |
+| `components/ui` | Reusable building blocks: `Button`, `ButtonLink`, `IconButton`, `IconLink`, `TextField`, `PasswordField`, `PhoneField`, `CountryField`, `SelectField`, `SearchField`, `DataTable`, `RowActions`, `Details`, `Alert`, `Spinner`, `Icon`, `PageHeading`, `LoadState`, `RecordNotFound`, `Pagination`, `ConfirmDialog` |
 | `components/brand` | `Logo` and the `DeliveryRoute` drawing |
 | `components/layout` | `AuthLayout` for signed-out pages, `Navbar`, `MenuItem`, `PageTabs`, and `SidebarResizer` for signed-in pages, and `StatusScreen` for full-page states |
 | `features/<feature>` | Pages, components, API calls, and state that belong to one feature |
 | `hooks` | Shared hooks, including `useForm` |
-| `lib` | `api-client.ts`, the only code that calls `fetch`; `theme.ts`, which applies light or dark mode; and `validation.ts`, the email and password rules that forms share |
-| `config` | Route paths |
+| `assets/flags` | Country flags from [flag-icons](https://github.com/lipis/flag-icons) (MIT). For a new country, add its flag here and a line to `config/countries.ts` |
+| `lib` | `api-client.ts`, the only code that calls `fetch`; `parse.ts`, which checks the shape of responses; `format.ts`, for dates and phone numbers; `theme.ts`, which applies light or dark mode; and `validation.ts`, the rules that forms share |
+| `config` | Route paths, and the supported countries with their phone codes and tax numbers |
 
 `components`, `hooks`, and `lib` never import from `features`. Move a component from a feature to `components` when a second feature needs it.
 
@@ -31,7 +32,9 @@ All paths are under `apps/frontend/src`.
 | `/users/new` | Linked for anyone who may create at least one role. The form offers only those roles, never Super Admin |
 | `/users/:id` | Details of a user or admin, opened from their code or name |
 | `/users/:id/edit` | Linked for users with `users:update`; for admins, only super-admins |
-| Anything else | "No page at this address". `/users/report` counts too: the API refuses `report` as an id, and the user pages show the same message inside the frame |
+| `/merchants` | The merchants. The menu shows it to users with `merchants:read` |
+| `/merchants/new`, `/merchants/:id`, `/merchants/:id/edit` | Create, details, and edit pages, linked for users with the matching `merchants:` permission |
+| Anything else | "No page at this address". `/users/report` counts too: the API refuses `report` as an id, and the user and merchant pages show the same message inside the frame |
 | `/notifications` | Signed-in users. Always empty for now; what creates a notification, and its API, are TBD |
 | `/settings` | Opens `/settings/passkeys` |
 | `/account/passkeys`, `/account/change-password` | Old addresses; they open the same page in settings |

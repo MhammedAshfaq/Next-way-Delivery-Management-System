@@ -9,6 +9,10 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { PasskeysPage } from '../features/auth/pages/PasskeysPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { HomePage } from '../features/home/HomePage';
+import { CreateMerchantPage } from '../features/merchants/pages/CreateMerchantPage';
+import { EditMerchantPage } from '../features/merchants/pages/EditMerchantPage';
+import { MerchantPage } from '../features/merchants/pages/MerchantPage';
+import { MerchantsPage } from '../features/merchants/pages/MerchantsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { SettingsLayout } from '../features/settings/SettingsLayout';
 import { AdminsPage } from '../features/users/pages/AdminsPage';
@@ -63,6 +67,26 @@ export const router = createBrowserRouter([
               },
               { path: ROUTES.user, element: <UserPage />, handle: { title: 'User details' } },
               { path: ROUTES.editUser, element: <EditUserPage />, handle: { title: 'Edit user' } },
+              {
+                path: ROUTES.merchants,
+                element: <MerchantsPage />,
+                handle: { title: 'Merchants' },
+              },
+              {
+                path: ROUTES.createMerchant,
+                element: <CreateMerchantPage />,
+                handle: { title: 'Create merchant' },
+              },
+              {
+                path: ROUTES.merchant,
+                element: <MerchantPage />,
+                handle: { title: 'Merchant details' },
+              },
+              {
+                path: ROUTES.editMerchant,
+                element: <EditMerchantPage />,
+                handle: { title: 'Edit merchant' },
+              },
               {
                 path: ROUTES.notifications,
                 element: <NotificationsPage />,

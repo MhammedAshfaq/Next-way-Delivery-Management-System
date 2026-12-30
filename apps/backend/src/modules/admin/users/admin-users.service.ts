@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { toAuditFields } from '../../../common/audit-fields';
 import { ERROR_MESSAGES } from '../../../common/constants/messages.constants';
 import { UniqueConstraintViolation } from '../../../db/repository-errors';
 import { UsersRepository } from '../../../db/users/users.repository';
@@ -17,7 +18,7 @@ import {
   replaceUserRolesTransformer,
   updateUserTransformer,
 } from '../../../transformers/admin/user.transformer';
-import { ActorContext, ClientContext } from '../../../types/auth/request-context.types';
+import { ActorContext } from '../../../types/auth/request-context.types';
 import { PasswordHasher } from '../../auth/password-hasher.service';
 import { RbacService } from '../../rbac/rbac.service';
 import { CreateUserDto } from './dto/request/create-user.dto';
@@ -48,7 +49,8 @@ export class AdminUsersService {
     try {
       const user = await this.usersRepository.create({
         username: dto.username.toLowerCase(),
-        mobileNumber: normalizeMobileNumber(dto.mobileNumber),
+        mobileCountryCode: dto.mobileCountryCode,
+        mobileNumber: dto.mobileNumber,
         passwordHash,
         firstName: dto.firstName.trim(),
         lastName: dto.lastName.trim(),
@@ -113,7 +115,8 @@ export class AdminUsersService {
         data: {
           firstName: dto.firstName?.trim(),
           lastName: dto.lastName?.trim(),
-          mobileNumber: dto.mobileNumber && normalizeMobileNumber(dto.mobileNumber),
+          mobileCountryCode: dto.mobileCountryCode,
+          mobileNumber: dto.mobileNumber,
           email: dto.email ? normalizeEmail(dto.email) : dto.email,
           address: dto.address?.trim(),
           theme: dto.theme,
@@ -198,13 +201,6 @@ export class AdminUsersService {
   }
 }
 
-function toAuditFields(actor: ActorContext): { actorId: string; context: ClientContext } {
-  return {
-    actorId: actor.userId,
-    context: { ipAddress: actor.ipAddress, userAgent: actor.userAgent },
-  };
-}
-
 function toConflictIfDuplicate(error: unknown): unknown {
   return error instanceof UniqueConstraintViolation
     ? new ConflictException(ERROR_MESSAGES.USERS.DUPLICATE)
@@ -213,8 +209,4 @@ function toConflictIfDuplicate(error: unknown): unknown {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
-}
-
-function normalizeMobileNumber(mobileNumber: string): string {
-  return mobileNumber.replace(/[\s()-]/g, '');
 }

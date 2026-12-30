@@ -142,7 +142,7 @@ describe('RbacService', () => {
 
     beforeEach(() => {
       repository.listPermissions.mockResolvedValue(
-        ['*', 'admins:create', 'agencies:read', 'deliveries:read', 'users:read'].map((name) => ({
+        ['*', 'admins:create', 'deliveries:read', 'merchants:read', 'users:read'].map((name) => ({
           id: `id-of-${name}`,
           name,
           description: null,
@@ -195,12 +195,12 @@ describe('RbacService', () => {
         ['users:read', 'deliveries:read'],
         [
           { name: 'users:read', effect: 'DENY' },
-          { name: 'agencies:read', effect: 'GRANT' },
+          { name: 'merchants:read', effect: 'GRANT' },
         ],
       );
       await expect(rbac.getPermissions('user')).resolves.toEqual([
-        'agencies:read',
         'deliveries:read',
+        'merchants:read',
       ]);
 
       repository.findPermissionSources.mockResolvedValue(null);

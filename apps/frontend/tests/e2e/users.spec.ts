@@ -29,7 +29,8 @@ function makeUser(id: string, firstName: string, role = SUB_ADMIN): MockUser {
     username: `${firstName.toLowerCase()}.k`,
     firstName,
     lastName: 'Khan',
-    mobileNumber: '+971500000001',
+    mobileCountryCode: '+971',
+    mobileNumber: '500000001',
     email: `${firstName.toLowerCase()}@example.com`,
     address: 'Dubai Marina',
     status: 'ACTIVE',
@@ -152,7 +153,7 @@ async function fillNewUser(page: Page, role: string): Promise<void> {
   await page.getByLabel('Last name').fill('Ali');
   await page.getByLabel('Username').fill('omar.ali');
   await page.getByLabel('First password', { exact: true }).fill(PASSWORD);
-  await page.getByLabel('Mobile number').fill('+971 50 123 4567');
+  await page.getByLabel('Mobile number').fill('050 123 4567');
   await page.getByLabel('Email').fill('omar@example.com');
   await page.getByLabel('Address').fill('Dubai');
 }
@@ -162,7 +163,8 @@ const NEW_PROFILE = {
   lastName: 'Ali',
   username: 'omar.ali',
   password: PASSWORD,
-  mobileNumber: '+971 50 123 4567',
+  mobileCountryCode: '+971',
+  mobileNumber: '501234567',
   email: 'omar@example.com',
   address: 'Dubai',
 };
@@ -172,7 +174,7 @@ test('switches between the users and admins tabs', async ({ page }) => {
   await mockAdminApi(page, [makeUser('1', 'Sara')]);
   await openAdmins(page);
   const row = adminList(page).getByRole('row', { name: 'Sara Khan' });
-  for (const text of ['NW-1', '+971500000001', 'sara@example.com', 'Sub Admin', 'Active', '2026']) {
+  for (const text of ['NW-1', '+971 500000001', 'sara@example.com', 'Sub Admin', 'Active', '2026']) {
     await expect(row.getByRole('cell', { name: text }).first()).toBeVisible();
   }
 
@@ -241,9 +243,58 @@ test('creates an account admin, who appears on the Admins tab', async ({ page })
   await openUsers(page);
   await page.getByRole('link', { name: 'Create user' }).click();
   await fillNewUser(page, 'Account Admin');
+  // The country code has its own list, so it does not belong in the number.
+  await page.getByLabel('Mobile number').fill('+966 50 123 4567');
+  await page.getByRole('button', { name: 'Create user' }).click();
+  await expect(page.getByText('Enter 9 digits for United Arab Emirates')).toBeVisible();
+  const countryCode = page.getByRole('combobox', { name: 'Country code' });
+  await expect(countryCode).toHaveText('+971');
+  await countryCode.click();
+  await page.getByRole('option', { name: 'Oman' }).click();
+  await expect(countryCode).toHaveText('+968');
+  await expect(page.getByText('Enter 9 digits')).toBeHidden();
+  await page.getByLabel('Mobile number').fill('9212 3456');
   await page.getByRole('button', { name: 'Create user' }).click();
   await expect(page).toHaveURL('/users/admins');
   await expect(adminList(page).getByText('Omar Ali')).toBeVisible();
+  await expect(adminList(page).getByText('+968 92123456')).toBeVisible();
+});
+
+test('checks the length of a mobile number for each country', async ({ page }) => {
+  await mockAuthApi(page, ['*']);
+  const api = await mockAdminApi(page, []);
+  await openUsers(page);
+  await page.getByRole('link', { name: 'Create user' }).click();
+  const countryCode = page.getByRole('combobox', { name: 'Country code' });
+  const number = page.getByLabel('Mobile number');
+  for (const [country, digits] of [
+    ['United Arab Emirates', 9],
+    ['Saudi Arabia', 9],
+    ['Oman', 8],
+    ['Qatar', 8],
+    ['Bahrain', 8],
+    ['Kuwait', 8],
+  ] as const) {
+    await countryCode.click();
+    await page.getByRole('option', { name: country }).click();
+    const error = page.getByText(`Enter ${digits} digits for ${country}`);
+    for (const [length, isRefused] of [
+      [digits - 1, true],
+      [digits, false],
+      [digits + 1, true],
+    ] as const) {
+      await number.fill('5'.repeat(length));
+      // The other fields are empty, so nothing is sent.
+      await page.getByRole('button', { name: 'Create user' }).click();
+      await expect(page.getByText('Enter a first name')).toBeVisible();
+      await expect(error).toBeVisible({ visible: isRefused });
+    }
+  }
+  // The first 0 and spaces do not count.
+  await number.fill('05000 1234');
+  await page.getByRole('button', { name: 'Create user' }).click();
+  await expect(page.getByText('Enter 8 digits')).toBeHidden();
+  expect(api.requests).toEqual([]);
 });
 
 test('keeps the form when the username is taken', async ({ page }) => {
@@ -267,7 +318,7 @@ test('shows the details of an admin, then edits and deactivates them', async ({ 
   await adminList(page).getByRole('link', { name: 'NW-1' }).click();
   await expect(page).toHaveURL('/users/1');
   await expect(page.getByRole('heading', { name: 'Sara Khan' })).toBeVisible();
-  for (const text of ['sara.k', '+971500000001', 'sara@example.com', 'Dubai Marina', 'Never']) {
+  for (const text of ['sara.k', '+971 500000001', 'sara@example.com', 'Dubai Marina', 'Never']) {
     await expect(page.getByRole('definition').filter({ hasText: text }).first()).toBeVisible();
   }
   await expect(page.getByText('read, assign role')).toBeVisible();
@@ -437,9 +488,13 @@ test('stays a table in a narrow window, with the actions in view', async ({ page
   // Such as a laptop with the developer tools open beside the page.
   await page.setViewportSize({ width: 890, height: 900 });
   await mockAuthApi(page, ['*']);
-  await mockAdminApi(page, makeAdmins(2));
+  const [sara, other] = makeAdmins(2);
+  await mockAdminApi(page, [{ ...sara!, mobileNumber: '500000986' }, other!]);
   await openAdmins(page);
   await expect(adminList(page).getByRole('columnheader', { name: 'Code' })).toBeVisible();
+  // The country code and the number fit without being cut off.
+  const mobile = adminList(page).getByRole('cell', { name: '+971 500000986' });
+  expect(await mobile.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBe(0);
   await expect(page.getByRole('link', { name: 'Edit Sara Khan' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Delete Sara Khan' })).toBeInViewport({ ratio: 1 });
   // The table scrolls sideways, not the page.

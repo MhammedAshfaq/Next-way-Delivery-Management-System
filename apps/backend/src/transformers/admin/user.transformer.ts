@@ -52,6 +52,7 @@ function mapUser(user: UserProfile): UserResponseDto {
     id: user.id,
     employeeCode: user.employeeCode,
     username: user.username,
+    mobileCountryCode: user.mobileCountryCode,
     mobileNumber: user.mobileNumber,
     firstName: user.firstName,
     lastName: user.lastName,

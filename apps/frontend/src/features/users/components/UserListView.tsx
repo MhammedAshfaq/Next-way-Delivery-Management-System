@@ -2,14 +2,16 @@ import { useCallback } from 'react';
 import { Alert } from '../../../components/ui/Alert';
 import { LoadState } from '../../../components/ui/LoadState';
 import { Pagination } from '../../../components/ui/Pagination';
+import { RowActions } from '../../../components/ui/RowActions';
 import { SearchField } from '../../../components/ui/SearchField';
+import { editUserPath } from '../../../config/routes';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useListParams } from '../../../hooks/useListParams';
 import { useSignedInUser } from '../../auth/session/signed-in-user';
 import { useAuthorizedLoad } from '../../auth/session/useAuthorizedLoad';
 import { canChange } from '../access';
 import { usersApi } from '../api/users.api';
-import { UserActions } from './UserActions';
+import { fullName } from '../format';
 import { UserTable } from './UserTable';
 import { useUserAction } from './useUserAction';
 
@@ -75,11 +77,10 @@ export function UserListView({ isAdmins }: { isAdmins: boolean }) {
             renderActions={
               canEdit || canDelete
                 ? (user) => (
-                    <UserActions
-                      user={user}
-                      canEdit={canEdit}
-                      canDelete={canDelete}
-                      onDelete={() => action.start('delete', user)}
+                    <RowActions
+                      name={fullName(user)}
+                      editTo={canEdit ? editUserPath(user.id) : undefined}
+                      onDelete={canDelete ? () => action.start('delete', user) : undefined}
                     />
                   )
                 : undefined

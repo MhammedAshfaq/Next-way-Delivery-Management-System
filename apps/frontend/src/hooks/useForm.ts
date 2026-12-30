@@ -22,16 +22,18 @@ export function useForm<Values extends { [Key in keyof Values]: string }>({
   // State updates are not immediate, so a ref is what blocks a fast second submit.
   const submitting = useRef(false);
 
+  function setValue(name: keyof Values, value: string): void {
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+  }
+
   function field<Name extends keyof Values & string>(name: Name) {
     return {
       name,
       value: values[name],
       error: errors[name],
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { value } = event.target;
-        setValues((current) => ({ ...current, [name]: value }));
-        setErrors((current) => ({ ...current, [name]: undefined }));
-      },
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        setValue(name, event.target.value),
     };
   }
 
@@ -61,7 +63,7 @@ export function useForm<Values extends { [Key in keyof Values]: string }>({
     }
   }
 
-  return { values, field, handleSubmit, submitError, isSubmitting };
+  return { values, field, setValue, handleSubmit, submitError, isSubmitting };
 }
 
 function focusFirstInvalidField(form: HTMLFormElement, errors: Record<string, unknown>): void {

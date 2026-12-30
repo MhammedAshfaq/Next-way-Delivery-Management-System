@@ -27,7 +27,10 @@ model User {
   id                     String             @id @default(uuid()) @db.Uuid
   employeeCode           String             @unique(map: "users_employee_code_key") @default(dbgenerated("('EMP-'::text || lpad((nextval('employee_code_seq'::regclass))::text, 6, '0'::text))")) @map("employee_code") @db.VarChar(10)
   username               String             @unique(map: "users_username_key") @db.VarChar(64)
-  mobileNumber           String             @unique(map: "users_mobile_number_key") @map("mobile_number") @db.VarChar(32)
+  /// With the plus sign, such as +971.
+  mobileCountryCode      String             @map("mobile_country_code") @db.VarChar(5)
+  /// Without the country code or the leading 0.
+  mobileNumber           String             @map("mobile_number") @db.VarChar(14)
   passwordHash           String             @map("password_hash") @db.VarChar(255)
   firstName              String             @map("first_name") @db.VarChar(100)
   lastName               String             @map("last_name") @db.VarChar(100)
@@ -53,10 +56,36 @@ model User {
   passkeys               Passkey[]
   passkeyChallenges      PasskeyChallenge[]
 
+  @@unique([mobileCountryCode, mobileNumber], map: "users_mobile_number_key")
   @@index([status, deletedAt])
   /// Finds text anywhere in these fields, for the search in UsersRepository.list. Needs pg_trgm.
   @@index([employeeCode(ops: raw("gin_trgm_ops")), firstName(ops: raw("gin_trgm_ops")), lastName(ops: raw("gin_trgm_ops")), username(ops: raw("gin_trgm_ops")), email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_search_idx")
   @@map("users")
+}
+
+/// A business that NEXTWAY collects consignments from.
+model Merchant {
+  id               String    @id @default(uuid()) @db.Uuid
+  merchantCode     String    @unique(map: "merchants_merchant_code_key") @default(dbgenerated("('MER-'::text || lpad((nextval('merchant_code_seq'::regclass))::text, 6, '0'::text))")) @map("merchant_code") @db.VarChar(10)
+  name             String    @db.VarChar(200)
+  /// With the plus sign, such as +971.
+  phoneCountryCode String    @map("phone_country_code") @db.VarChar(5)
+  /// Without the country code or the leading 0.
+  phoneNumber      String    @map("phone_number") @db.VarChar(14)
+  address          String    @db.Text
+  /// ISO 3166-1 alpha-2 code, such as AE. It decides the name and format of the tax number.
+  country          String    @db.Char(2)
+  /// TRN, VAT number, or another tax number, depending on the country.
+  taxNumber        String?   @map("tax_number") @db.VarChar(32)
+  /// Only saved for now. What it does to settlements is not decided yet.
+  autoAdjust       Boolean   @default(false) @map("auto_adjust")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  /// Finds text anywhere in these fields, for the search in MerchantsRepository.list. Needs pg_trgm.
+  @@index([merchantCode(ops: raw("gin_trgm_ops")), name(ops: raw("gin_trgm_ops"))], type: Gin, map: "merchants_search_idx")
+  @@map("merchants")
 }
 
 model Role {

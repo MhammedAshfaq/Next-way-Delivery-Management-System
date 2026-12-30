@@ -49,6 +49,9 @@ export function AppLayout() {
             {hasPermission(user, 'users:read') && (
               <MenuLink to={ROUTES.users} label="Users" icon="users" />
             )}
+            {hasPermission(user, 'merchants:read') && (
+              <MenuLink to={ROUTES.merchants} label="Merchants" icon="store" />
+            )}
             <div className="contents md:mt-auto md:flex md:flex-col md:gap-1 md:border-t md:border-ink-line md:pt-4">
               {/* Phones have Notifications and Sign out in the navbar instead. */}
               <div className="hidden md:contents">

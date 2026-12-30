@@ -1,15 +1,18 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Theme, UserStatus } from '@prisma/client';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PHONE_COUNTRY_CODES } from '../../../../../common/constants/countries.constants';
 import { OptionalNotNull } from '../../../../../common/decorators/optional-not-null.decorator';
-import { MOBILE_NUMBER_PATTERN } from '../../admin-users.constants';
+import { IsPhoneNumberWithoutCode } from '../../../../../common/decorators/phone-number.decorator';
+import { SentTogether } from '../../../../../common/decorators/sent-together.decorator';
 
 export class UpdateUserDto {
   @OptionalNotNull()
@@ -24,9 +27,21 @@ export class UpdateUserDto {
   @MaxLength(100)
   lastName?: string;
 
-  @OptionalNotNull()
-  @IsString()
-  @Matches(MOBILE_NUMBER_PATTERN)
+  @ApiPropertyOptional({
+    enum: PHONE_COUNTRY_CODES,
+    description: 'Required with `mobileNumber`.',
+    example: '+971',
+  })
+  @SentTogether('mobileCountryCode', 'mobileNumber')
+  @IsIn(PHONE_COUNTRY_CODES)
+  mobileCountryCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Without the country code. Required with `mobileCountryCode`.',
+    example: '501234567',
+  })
+  @SentTogether('mobileCountryCode', 'mobileNumber')
+  @IsPhoneNumberWithoutCode()
   mobileNumber?: string;
 
   /** Null removes the email address. */
