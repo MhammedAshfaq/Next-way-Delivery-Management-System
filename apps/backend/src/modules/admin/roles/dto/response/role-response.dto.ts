@@ -21,6 +21,9 @@ export class RoleWithPermissionsResponseDto extends RoleResponseDto {
   @ApiProperty()
   isSuperAdmin!: boolean;
 
+  @ApiProperty({ description: 'Whether the role makes someone an admin.' })
+  isAdmin!: boolean;
+
   @ApiProperty({ type: [String], example: ['deliveries:read'] })
   permissions!: string[];
 }

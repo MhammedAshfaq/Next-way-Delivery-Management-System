@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NavLink } from 'react-router';
 import { Icon, type IconName } from '../ui/Icon';
 
 interface NavbarProps {
@@ -29,22 +30,35 @@ export function Navbar({ title, logo, isMenuCollapsed, onToggleMenu, children }:
   );
 }
 
+const BUTTON =
+  'flex size-10 shrink-0 items-center justify-center rounded-md text-on-ink-muted transition-colors hover:bg-ink-raised hover:text-on-ink aria-[current=page]:text-signal md:text-muted md:hover:bg-canvas md:hover:text-ink';
+
 interface NavbarButtonProps {
   label: string;
   icon: IconName;
   onClick: () => void;
+  'aria-haspopup'?: 'dialog';
 }
 
-export function NavbarButton({ label, icon, onClick }: NavbarButtonProps) {
+export function NavbarButton({ label, icon, onClick, ...props }: NavbarButtonProps) {
   return (
     <button
+      {...props}
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex size-10 shrink-0 items-center justify-center rounded-md text-on-ink-muted transition-colors hover:bg-ink-raised hover:text-on-ink md:text-muted md:hover:bg-canvas md:hover:text-ink"
+      className={BUTTON}
     >
       <Icon name={icon} />
     </button>
+  );
+}
+
+export function NavbarLink({ to, label, icon }: { to: string; label: string; icon: IconName }) {
+  return (
+    <NavLink to={to} aria-label={label} title={label} className={BUTTON}>
+      <Icon name={icon} />
+    </NavLink>
   );
 }

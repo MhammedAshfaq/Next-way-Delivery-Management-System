@@ -76,6 +76,7 @@ export class AdminRolesService {
     dto: ReplaceRolePermissionsDto,
     actor: ActorContext,
   ): Promise<void> {
+    this.rbacService.assertNotFullAccess(dto.permissionNames);
     await this.rbacService.assertCanDelegatePermissions(actor.userId, dto.permissionNames);
     const result = await this.rbacRepository.replaceRolePermissions(
       id,

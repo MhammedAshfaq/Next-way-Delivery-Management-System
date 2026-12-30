@@ -9,7 +9,7 @@ export class UserListResponseDto {
   page!: number;
 
   @ApiProperty()
-  limit!: number;
+  pageSize!: number;
 
   @ApiProperty()
   total!: number;

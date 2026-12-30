@@ -40,6 +40,9 @@ export class PasskeysController {
   @Throttle(PASSKEY_RATE_LIMITS.loginOptions)
   @Header('Cache-Control', 'no-store')
   @ApiResult({
+    summary: 'Start signing in with a passkey',
+    description:
+      'Step 1 of 2. Returns a one-time challenge, valid for 10 minutes, that the browser signs with the user’s fingerprint, face, or device PIN.',
     message: SUCCESS_MESSAGES.PASSKEYS.LOGIN_OPTIONS,
     type: PasskeyLoginOptionsResponseDto,
   })
@@ -50,7 +53,13 @@ export class PasskeysController {
   @Post('login')
   @Throttle(PASSKEY_RATE_LIMITS.login)
   @Header('Cache-Control', 'no-store')
-  @ApiResult({ message: SUCCESS_MESSAGES.AUTH.LOGIN, type: TokenResponseDto })
+  @ApiResult({
+    summary: 'Finish signing in with a passkey',
+    description:
+      'Step 2 of 2. Checks the challenge signed by the browser and returns the same tokens as a password sign-in.',
+    message: SUCCESS_MESSAGES.AUTH.LOGIN,
+    type: TokenResponseDto,
+  })
   login(
     @Body() dto: PasskeyLoginDto,
     @CurrentClient() client: ClientContext,
@@ -64,6 +73,9 @@ export class PasskeysController {
   @ApiBearerAuth()
   @Header('Cache-Control', 'no-store')
   @ApiResult({
+    summary: 'Start adding a passkey to the signed-in user',
+    description:
+      'Step 1 of 2. Checks the current password and returns what the browser needs to create the passkey, valid for 5 minutes.',
     message: SUCCESS_MESSAGES.PASSKEYS.REGISTRATION_OPTIONS,
     type: PasskeyRegistrationOptionsResponseDto,
   })
@@ -78,6 +90,8 @@ export class PasskeysController {
   @UseGuards(AccessTokenGuard)
   @ApiBearerAuth()
   @ApiResult({
+    summary: 'Finish adding a passkey',
+    description: 'Step 2 of 2. Checks the passkey the browser created and saves it under a name.',
     status: HttpStatus.CREATED,
     message: SUCCESS_MESSAGES.PASSKEYS.REGISTERED,
     type: PasskeyResponseDto,
@@ -93,6 +107,7 @@ export class PasskeysController {
   @UseGuards(AccessTokenGuard)
   @ApiBearerAuth()
   @ApiResult({
+    summary: 'List the signed-in user’s passkeys',
     message: SUCCESS_MESSAGES.PASSKEYS.LISTED,
     type: PasskeyResponseDto,
     isArray: true,
@@ -104,7 +119,11 @@ export class PasskeysController {
   @Delete(':id')
   @UseGuards(AccessTokenGuard)
   @ApiBearerAuth()
-  @ApiResult({ message: SUCCESS_MESSAGES.PASSKEYS.REMOVED })
+  @ApiResult({
+    summary: 'Remove one of the signed-in user’s passkeys',
+    description: 'It can no longer be used to sign in. Existing sessions continue.',
+    message: SUCCESS_MESSAGES.PASSKEYS.REMOVED,
+  })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentActor() actor: ActorContext,

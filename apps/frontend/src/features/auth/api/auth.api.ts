@@ -13,6 +13,8 @@ export interface CurrentUser {
   firstName: string;
   lastName: string;
   theme: Theme;
+  /** For deciding what to show. The API checks permissions itself. See `hasPermission`. */
+  permissions: string[];
 }
 
 export interface LoginRequest {
@@ -80,9 +82,13 @@ function parseCurrentUser(data: unknown): CurrentUser {
     'lastName' in data &&
     typeof data.lastName === 'string' &&
     'theme' in data &&
-    isTheme(data.theme)
+    isTheme(data.theme) &&
+    'permissions' in data &&
+    Array.isArray(data.permissions)
   ) {
-    return { firstName: data.firstName, lastName: data.lastName, theme: data.theme };
+    const { firstName, lastName, theme } = data;
+    const permissions = data.permissions.filter((name) => typeof name === 'string');
+    return { firstName, lastName, theme, permissions };
   }
   throw new Error('The API returned an unexpected current user');
 }

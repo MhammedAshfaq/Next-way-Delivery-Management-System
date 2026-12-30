@@ -62,7 +62,7 @@ The project owner requested this layout on 2026-12-28. All paths are under `apps
 | `common` | Response format, logging, and decorators that belong to no feature |
 | `config` | Environment validation |
 
-Modules are split by who uses the API. `modules/admin` holds everything super-admins and sub-admins do, with one folder per area (`users`, `roles`) and URLs under `/api/admin`. `modules/rbac` has no API; it only decides what a user may do. Delivery users' own actions will get a separate module. `db/<feature>` is named after the tables, so several modules can share a repository.
+Modules are split by who uses the API. `modules/admin` holds everything super-admins and sub-admins do, with one folder per area (`users`, which includes admins, and `roles`) and URLs under `/api/admin`. `modules/rbac` has no API; it only decides what a user may do. Delivery users' own actions will get a separate module. `db/<feature>` is named after the tables, so several modules can share a repository.
 
 Controllers pass the validated DTO and the request context (user, IP address, user agent) to the service and return its result. Services apply business rules, call repositories, and return response DTOs.
 

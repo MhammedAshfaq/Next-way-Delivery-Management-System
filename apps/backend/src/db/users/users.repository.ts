@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PermissionEffect, Prisma, Theme, UserStatus } from '@prisma/client';
+import { ADMIN_PERMISSION_PREFIXES } from '../../modules/rbac/rbac.constants';
 import { AuditContext } from '../../types/audit/audit.types';
+import { AssignableRole, PermissionOverride } from '../../types/rbac/rbac.types';
 import { AuditRepository } from '../audit/audit.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { withUniqueConstraintTranslation } from '../repository-errors';
@@ -44,15 +46,6 @@ export const userProfileSelect = {
 
 export type UserProfile = Prisma.UserGetPayload<{ select: typeof userProfileSelect }>;
 
-const permissionTargetArgs = {
-  include: {
-    roles: { include: { role: { select: { isSuperAdmin: true } } } },
-    permissionOverrides: { select: { permission: { select: { name: true } } } },
-  },
-} satisfies Prisma.UserFindFirstArgs;
-
-type PermissionTarget = Prisma.UserGetPayload<typeof permissionTargetArgs>;
-
 const lockedUserArgs = {
   select: {
     status: true,
@@ -62,6 +55,54 @@ const lockedUserArgs = {
 } satisfies Prisma.UserFindFirstArgs;
 
 type LockedUser = Prisma.UserGetPayload<typeof lockedUserArgs>;
+
+const adminPermissionFilter: Prisma.PermissionWhereInput = {
+  OR: [{ name: '*' }, ...ADMIN_PERMISSION_PREFIXES.map((prefix) => ({ name: { startsWith: prefix } }))],
+};
+
+/** The same definition of an admin as RbacService.assertCanManageUser. */
+const isAdminFilter: Prisma.UserWhereInput = {
+  deletedAt: null,
+  OR: [
+    {
+      roles: {
+        some: {
+          role: {
+            isActive: true,
+            OR: [
+              { isSuperAdmin: true },
+              { permissions: { some: { permission: adminPermissionFilter } } },
+            ],
+          },
+        },
+      },
+    },
+    {
+      permissionOverrides: {
+        some: { effect: PermissionEffect.GRANT, permission: adminPermissionFilter },
+      },
+    },
+  ],
+};
+
+/** Every word must appear in one of the fields, so "sara khan" finds a first and last name. */
+function searchFilters(search = ''): Prisma.UserWhereInput[] {
+  const words = search.split(/\s+/).filter(Boolean);
+  return words.map((word) => {
+    // Prisma does not escape these, and LIKE reads them as wildcards.
+    const contains = word.replace(/[\\%_]/g, '\\$&');
+    const matches = { contains, mode: Prisma.QueryMode.insensitive };
+    return {
+      OR: [
+        { employeeCode: matches },
+        { firstName: matches },
+        { lastName: matches },
+        { username: matches },
+        { email: matches },
+      ],
+    };
+  });
+}
 
 @Injectable()
 export class UsersRepository {
@@ -78,7 +119,8 @@ export class UsersRepository {
     lastName: string;
     email?: string;
     address: string;
-    roles: { id: string; code: string; isSuperAdmin: boolean }[];
+    roles: AssignableRole[];
+    permissionOverrides: PermissionOverride[];
     actorId: string;
     context: AuditContext;
   }): Promise<UserProfile> {
@@ -102,6 +144,13 @@ export class UsersRepository {
                 assignedById: input.actorId,
               })),
             },
+            permissionOverrides: {
+              create: input.permissionOverrides.map(({ id: permissionId, effect }) => ({
+                permissionId,
+                effect,
+                assignedById: input.actorId,
+              })),
+            },
           },
           select: userProfileSelect,
         });
@@ -111,7 +160,13 @@ export class UsersRepository {
             actorUserId: input.actorId,
             targetUserId: user.id,
             ...input.context,
-            metadata: { roleCodes: input.roles.map(({ code }) => code) },
+            metadata: {
+              roleCodes: input.roles.map(({ code }) => code),
+              permissions: input.permissionOverrides.map(({ name, effect }) => ({
+                permissionName: name,
+                effect,
+              })),
+            },
           },
           transaction,
         );
@@ -122,21 +177,30 @@ export class UsersRepository {
 
   async list(input: {
     page: number;
-    limit: number;
+    pageSize: number;
     status?: UserStatus;
     roleCode?: string;
+    search?: string;
+    /** Only admins, or only everyone else. Leave it out for both. */
+    isAdmin?: boolean;
+    excludedId?: string;
   }): Promise<{ data: UserProfile[]; total: number }> {
+    const { page, pageSize } = input;
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
       status: input.status,
+      id: { not: input.excludedId },
       ...(input.roleCode ? { roles: { some: { role: { code: input.roleCode } } } } : {}),
+      AND: [...searchFilters(input.search), ...(input.isAdmin === true ? [isAdminFilter] : [])],
+      NOT: input.isAdmin === false ? isAdminFilter : undefined,
     };
     const [data, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
-        skip: (input.page - 1) * input.limit,
-        take: input.limit,
+        // The id keeps pages stable when two users were created at the same moment.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
         select: userProfileSelect,
       }),
       this.prisma.user.count({ where }),
@@ -144,24 +208,17 @@ export class UsersRepository {
     return { data, total };
   }
 
-  findProfile(id: string): Promise<UserProfile | null> {
+  findAdmin(id: string): Promise<UserProfile | null> {
     return this.prisma.user.findFirst({
-      where: { id, deletedAt: null },
+      where: { ...isAdminFilter, id },
       select: userProfileSelect,
     });
   }
 
-  findPermissionTarget(id: string): Promise<PermissionTarget | null> {
+  findProfile(id: string): Promise<UserProfile | null> {
     return this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      ...permissionTargetArgs,
-    });
-  }
-
-  findPermissions(names: string[]): Promise<{ id: string; name: string }[]> {
-    return this.prisma.permission.findMany({
-      where: { name: { in: names } },
-      select: { id: true, name: true },
+      select: userProfileSelect,
     });
   }
 

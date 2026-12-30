@@ -2,12 +2,13 @@ import { type CSSProperties, useState } from 'react';
 import { Link, Outlet, useMatches } from 'react-router';
 import { Logo } from '../components/brand/Logo';
 import { MenuButton, MenuLink } from '../components/layout/MenuItem';
-import { Navbar, NavbarButton } from '../components/layout/Navbar';
+import { Navbar, NavbarButton, NavbarLink } from '../components/layout/Navbar';
 import { SidebarResizer } from '../components/layout/SidebarResizer';
 import { useSidebar } from '../components/layout/useSidebar';
 import { Alert } from '../components/ui/Alert';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ROUTES } from '../config/routes';
+import { hasPermission } from '../features/auth/session/signed-in-user';
 import { useCurrentUser } from '../features/auth/session/useCurrentUser';
 import { useSignOut } from '../features/auth/session/useSignOut';
 import { useTheme } from '../features/auth/session/useTheme';
@@ -45,14 +46,23 @@ export function AppLayout() {
             className="fixed inset-x-0 bottom-0 z-20 flex gap-1 bg-frame px-3 py-2 md:static md:mt-8 md:flex-1 md:flex-col md:p-0"
           >
             <MenuLink to={ROUTES.home} label="Home" icon="home" end />
+            {hasPermission(user, 'users:read') && (
+              <MenuLink to={ROUTES.users} label="Users" icon="users" />
+            )}
             <div className="contents md:mt-auto md:flex md:flex-col md:gap-1 md:border-t md:border-ink-line md:pt-4">
+              {/* Phones have Notifications and Sign out in the navbar instead. */}
+              <div className="hidden md:contents">
+                <MenuLink to={ROUTES.notifications} label="Notifications" icon="bell" />
+              </div>
               <MenuLink to={ROUTES.settings} label="Settings" icon="settings" />
-              <MenuButton
-                label="Sign out"
-                icon="signOut"
-                aria-haspopup="dialog"
-                onClick={() => setIsConfirming(true)}
-              />
+              <div className="hidden md:contents">
+                <MenuButton
+                  label="Sign out"
+                  icon="signOut"
+                  aria-haspopup="dialog"
+                  onClick={() => setIsConfirming(true)}
+                />
+              </div>
             </div>
           </nav>
         </div>
@@ -73,17 +83,30 @@ export function AppLayout() {
                 icon={theme === 'DARK' ? 'sun' : 'moon'}
                 onClick={() => void toggleTheme()}
               />
-              <span className="truncate">{`${user.firstName} ${user.lastName}`}</span>
+              <span className="truncate">
+                {user.firstName}
+                {/* Phones have room for the first name only. */}
+                <span className="hidden md:inline">{` ${user.lastName}`}</span>
+              </span>
             </>
           )}
+          <div className="-mr-2.5 flex md:hidden">
+            <NavbarLink to={ROUTES.notifications} label="Notifications" icon="bell" />
+            <NavbarButton
+              label="Sign out"
+              icon="signOut"
+              aria-haspopup="dialog"
+              onClick={() => setIsConfirming(true)}
+            />
+          </div>
         </Navbar>
-        <main className="max-w-300 px-6 pt-8 pb-28 md:px-12 md:py-10">
+        <main className="px-6 pt-6 pb-28 md:px-8 md:py-8">
           {hasSaveFailed && (
             <div className="mb-6">
               <Alert tone="error">Your light or dark mode could not be saved. Please try again.</Alert>
             </div>
           )}
-          <Outlet />
+          <Outlet context={user} />
         </main>
       </div>
       <ConfirmDialog

@@ -49,7 +49,7 @@ All paths below are under `/api`. There is no public registration endpoint. Prot
 | `POST /auth/login` | Public | Verify `username` and `password` and immediately issue short-lived access and refresh tokens. `username` takes a username or an email address, in any letter case. |
 | `POST /auth/refresh` | Refresh token in JSON body | Rotate the refresh token; detect reuse and revoke the token family. |
 | `POST /auth/logout` | Authenticated | Revoke the presented refresh session and its access tokens. |
-| `GET /auth/me` | Authenticated | Return the signed-in user's own `username`, `firstName`, `lastName`, and `theme` (`LIGHT` or `DARK`). |
+| `GET /auth/me` | Authenticated | Return the signed-in user's own `username`, `firstName`, `lastName`, `theme` (`LIGHT` or `DARK`), and `permissions` (names; super-admins also have `*`). |
 | `PATCH /auth/me` | Authenticated | Change the signed-in user's own `theme`, and return the same fields as `GET /auth/me`. Nothing else can be changed here. |
 | `POST /auth/change-password` | Authenticated | Verify current password, change it, and revoke existing refresh sessions. |
 | `POST /auth/forgot-password` | Public | Return a generic response and send a reset message to an eligible registered email. |
@@ -76,22 +76,42 @@ These are used by super-admins and sub-admins. Endpoints for delivery users' own
 
 | Method and path | Permission | Behavior |
 | --- | --- | --- |
-| `POST /admin/users` | `users:create` and `users:assign-role` | Create any type of user. The type comes from `roleIds`. |
-| `GET /admin/users` | `users:read` | List users, newest first. Filters: `role` (a role code such as `DELIVERY_USER`), `status`, `page`, `limit`. |
-| `GET /admin/users/:id` | `users:read` | Read one user. Responses omit password and reset-token fields. |
-| `PATCH /admin/users/:id` | `users:update` | Update profile fields, `status`, or both together. |
-| `DELETE /admin/users/:id` | `users:delete` | Soft delete. Returns 200 with `data: null`. |
+| `POST /admin/users` | `users:create`, plus `admins:create` for a sub-admin or `users:assign-role` for any other role | Create any type of user. The type comes from `role`, a role code such as `DELIVERY_USER`, `ACCOUNT_ADMIN`, or `SUB_ADMIN`. A sub-admin also needs `permissionNames`: exactly what they may do. Other roles refuse it (400). |
+| `POST /admin/users/list` | `users:read` | The one list of users and admins, newest first. Returns 200 with `items`, `page`, `pageSize`, and `total`. The payload is described below. |
+| `GET /admin/users/assignable-permissions` | `admins:create` | List the permissions the caller may give to a sub-admin, with `isDefault` for those in the Sub Admin role. |
+| `GET /admin/users/:id` | `users:read` | Read one user or admin, including `permissions` (everything they may do) and `isAdmin`. Responses omit password and reset-token fields. |
+| `PATCH /admin/users/:id` | `users:update` | Update profile fields, `status`, or both together. For an admin, super-admins only. |
+| `DELETE /admin/users/:id` | `users:delete` | Soft delete. Returns 200 with `data: null`. For an admin, super-admins only. |
 | `POST /admin/users/:id/roles` | `users:assign-role` | Replace the user's roles. |
-| `POST /admin/users/:id/permissions` | `users:assign-permission` | Replace the user's GRANT/DENY overrides. |
-| `GET /admin/roles`, `GET /admin/permissions` | `roles:read` | List active roles and all permissions. |
+| `POST /admin/users/:id/permissions` | `users:assign-permission` | Replace everything the user may do with `permissionNames`, and sign them out. The API saves the differences from their role as GRANT/DENY overrides. Refused for super-admins. |
+| `GET /admin/roles`, `GET /admin/permissions` | `roles:read` | List active roles and all permissions. Each role has `isAdmin`, which tells whether it makes someone an admin. |
 | `POST /admin/roles`, `PATCH /admin/roles/:id`, `POST /admin/roles/:id/permissions` | `roles:manage` | Create and change roles. The super-admin role is protected. |
+
+The payload of `POST /admin/users/list`, where every field is optional:
+
+```json
+{
+  "type": "admins",
+  "pagination": { "page": 1, "pageSize": 20 },
+  "search": "sara",
+  "role": "SUB_ADMIN",
+  "status": "ACTIVE"
+}
+```
+
+- `type`: `users` returns everyone without admin access. `admins` returns every kind of admin except the caller. Without it, both are returned.
+- `pagination`: `page` starts at 1. `pageSize` is 20 by default and at most 100.
+- `search`: up to 100 characters. Each word must be part of the employee code, first or last name, username, or email.
+- `role`: a role code.
 
 Who can manage whom:
 
-- An admin is anyone with a super-admin role, or with a `*`, `users:...`, or `roles:...` permission from a role or a GRANT override.
-- Only super-admins can create, update, or delete admins, change their roles or permissions, or give someone an admin role or permission. Others get 403.
+- An admin is anyone with a super-admin role, or with a `*`, `users:...`, `roles:...`, `admins:...`, or `account:...` permission from a role or a GRANT override. Admins and other users share the same endpoints; these rules decide who may use them on whom.
+- Nobody can give the super-admin role to anyone, not even a super-admin (403). The same goes for the `*` permission, whether for a user or for another role; it can still be removed. The super-admin comes from the seed.
+- Only super-admins can update or delete admins, change their roles or permissions, or give an existing user an admin role or permission. Others get 403.
+- Super-admins can create users with every other role. A sub-admin can create sub-admins too, but only with `admins:create`, which no role has by default. They can give only permissions they hold, and never `admins:create` itself.
 - Sub-admins manage delivery users, can view all users, and can edit their own profile.
-- Nobody can delete themselves or change their own status (403). Only super-admins can change their own roles or permission overrides.
+- Nobody can delete themselves or change their own status (403). Only super-admins can change their own roles, and nobody can change the permissions of a super-admin.
 - The last active super-admin cannot be deactivated, demoted, or deleted (409).
 
 Status and deletion:

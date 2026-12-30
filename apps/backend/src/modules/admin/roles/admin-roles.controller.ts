@@ -33,6 +33,8 @@ export class AdminRolesController {
   @Get()
   @RequirePermissions('roles:read')
   @ApiResult({
+    summary: 'List the active roles with their permissions',
+    description: '`isAdmin` tells whether a role makes someone an admin.',
     message: SUCCESS_MESSAGES.RBAC.ROLES_LISTED,
     type: RoleWithPermissionsResponseDto,
     isArray: true,
@@ -44,6 +46,8 @@ export class AdminRolesController {
   @Post()
   @RequirePermissions('roles:manage')
   @ApiResult({
+    summary: 'Create a role',
+    description: 'It starts without permissions.',
     status: HttpStatus.CREATED,
     message: SUCCESS_MESSAGES.RBAC.ROLE_CREATED,
     type: RoleResponseDto,
@@ -57,7 +61,12 @@ export class AdminRolesController {
 
   @Patch(':id')
   @RequirePermissions('roles:manage')
-  @ApiResult({ message: SUCCESS_MESSAGES.RBAC.ROLE_UPDATED, type: RoleResponseDto })
+  @ApiResult({
+    summary: 'Update a role',
+    description: 'The super-admin role is protected.',
+    message: SUCCESS_MESSAGES.RBAC.ROLE_UPDATED,
+    type: RoleResponseDto,
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRoleDto,
@@ -68,7 +77,11 @@ export class AdminRolesController {
 
   @Post(':id/permissions')
   @RequirePermissions('roles:manage')
-  @ApiResult({ message: SUCCESS_MESSAGES.RBAC.ROLE_PERMISSIONS_UPDATED })
+  @ApiResult({
+    summary: 'Replace the permissions of a role',
+    description: 'Signs out everyone who has the role. The super-admin role is protected.',
+    message: SUCCESS_MESSAGES.RBAC.ROLE_PERMISSIONS_UPDATED,
+  })
   replacePermissions(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplaceRolePermissionsDto,

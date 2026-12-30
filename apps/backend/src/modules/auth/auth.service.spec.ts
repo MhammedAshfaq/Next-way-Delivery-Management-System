@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { AuthRepository } from '../../db/auth/auth.repository';
 import { MailerService } from '../../mailer/mailer.service';
 import { AuditService } from '../audit/audit.service';
+import { RbacService } from '../rbac/rbac.service';
 import { AuthService } from './auth.service';
 import { PasswordHasher } from './password-hasher.service';
 import { SecurityCryptoService } from './security-crypto.service';
@@ -25,6 +26,7 @@ describe('AuthService', () => {
   const audit = { record: jest.fn() };
   const mailer = { isConfigured: jest.fn(), sendPasswordReset: jest.fn() };
   const passwordHasher = { verify: jest.fn(), verifyUnknownUser: jest.fn(), hash: jest.fn() };
+  const rbac = { getPermissions: jest.fn() };
   const credentials = { username: 'admin', password: 'a-password' };
   const activeUser = {
     id: 'user-id',
@@ -43,6 +45,7 @@ describe('AuthService', () => {
     crypto.randomToken.mockReturnValue('refresh-token');
     crypto.hash.mockReturnValue('refresh-token-hash');
     passwordHasher.verify.mockResolvedValue(true);
+    rbac.getPermissions.mockResolvedValue(['users:read']);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -53,6 +56,7 @@ describe('AuthService', () => {
         { provide: AuditService, useValue: audit },
         { provide: MailerService, useValue: mailer },
         { provide: PasswordHasher, useValue: passwordHasher },
+        { provide: RbacService, useValue: rbac },
       ],
     }).compile();
     auth = moduleRef.get(AuthService);
@@ -89,7 +93,7 @@ describe('AuthService', () => {
     repository.updateCurrentUser.mockResolvedValue(user);
     await expect(
       auth.updateCurrentUser({ theme: 'DARK' }, { userId: 'user-id' }),
-    ).resolves.toEqual(user);
+    ).resolves.toEqual({ ...user, permissions: ['users:read'] });
     expect(repository.updateCurrentUser).toHaveBeenCalledWith('user-id', { theme: 'DARK' });
 
     repository.updateCurrentUser.mockResolvedValue(null);
@@ -98,10 +102,13 @@ describe('AuthService', () => {
     ).rejects.toThrow('User not found');
   });
 
-  it('returns only the names and theme of the current user', async () => {
+  it('returns only the names, theme, and permissions of the current user', async () => {
     const user = { username: 'admin', firstName: 'Ops', lastName: 'Admin', theme: 'LIGHT' };
     repository.findCurrentUser.mockResolvedValue({ ...user, passwordHash: 'stored-hash' });
-    await expect(auth.getCurrentUser({ userId: 'user-id' })).resolves.toEqual(user);
+    await expect(auth.getCurrentUser({ userId: 'user-id' })).resolves.toEqual({
+      ...user,
+      permissions: ['users:read'],
+    });
     expect(repository.findCurrentUser).toHaveBeenCalledWith('user-id');
 
     repository.findCurrentUser.mockResolvedValue(null);

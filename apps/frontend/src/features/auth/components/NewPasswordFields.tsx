@@ -1,6 +1,7 @@
 import type { TextFieldProps } from '../../../components/ui/TextField';
 import { PasswordField } from '../../../components/ui/PasswordField';
-import { PASSWORD_MIN_LENGTH, type NewPasswordValues } from '../auth.validation';
+import { PASSWORD_MIN_LENGTH } from '../../../lib/validation';
+import type { NewPasswordValues } from '../auth.validation';
 
 interface NewPasswordFieldsProps {
   field: (name: keyof NewPasswordValues) => Partial<TextFieldProps>;

@@ -9,7 +9,14 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { PasskeysPage } from '../features/auth/pages/PasskeysPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { HomePage } from '../features/home/HomePage';
+import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { SettingsLayout } from '../features/settings/SettingsLayout';
+import { AdminsPage } from '../features/users/pages/AdminsPage';
+import { CreateUserPage } from '../features/users/pages/CreateUserPage';
+import { EditUserPage } from '../features/users/pages/EditUserPage';
+import { UserPage } from '../features/users/pages/UserPage';
+import { UsersPage } from '../features/users/pages/UsersPage';
+import { UsersLayout } from '../features/users/UsersLayout';
 import { AppLayout } from './AppLayout';
 import { ErrorPage } from './ErrorPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -42,6 +49,25 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: ROUTES.home, element: <HomePage />, handle: { title: 'Home' } },
+              {
+                element: <UsersLayout />,
+                children: [
+                  { path: ROUTES.users, element: <UsersPage />, handle: { title: 'Users' } },
+                  { path: ROUTES.admins, element: <AdminsPage />, handle: { title: 'Admins' } },
+                ],
+              },
+              {
+                path: ROUTES.createUser,
+                element: <CreateUserPage />,
+                handle: { title: 'Create user' },
+              },
+              { path: ROUTES.user, element: <UserPage />, handle: { title: 'User details' } },
+              { path: ROUTES.editUser, element: <EditUserPage />, handle: { title: 'Edit user' } },
+              {
+                path: ROUTES.notifications,
+                element: <NotificationsPage />,
+                handle: { title: 'Notifications' },
+              },
               {
                 path: ROUTES.settings,
                 element: <SettingsLayout />,

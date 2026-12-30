@@ -5,13 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PermissionEffect } from '@prisma/client';
 import { ERROR_MESSAGES } from '../../../common/constants/messages.constants';
 import { UniqueConstraintViolation } from '../../../db/repository-errors';
 import { UsersRepository } from '../../../db/users/users.repository';
 import {
   createUserTransformer,
   getUserTransformer,
+  listAssignablePermissionsTransformer,
   listUsersTransformer,
   replaceUserPermissionsTransformer,
   replaceUserRolesTransformer,
@@ -25,7 +25,9 @@ import { ListUsersDto } from './dto/request/list-users.dto';
 import { ReplaceUserPermissionsDto } from './dto/request/replace-user-permissions.dto';
 import { ReplaceUserRolesDto } from './dto/request/replace-user-roles.dto';
 import { UpdateUserDto } from './dto/request/update-user.dto';
+import { AssignablePermissionResponseDto } from './dto/response/assignable-permission-response.dto';
 import { UserListResponseDto } from './dto/response/user-list-response.dto';
+import { UserDetailsResponseDto } from './dto/response/user-details-response.dto';
 import { UserResponseDto } from './dto/response/user-response.dto';
 
 @Injectable()
@@ -37,7 +39,11 @@ export class AdminUsersService {
   ) {}
 
   async create(dto: CreateUserDto, actor: ActorContext): Promise<UserResponseDto> {
-    const roles = await this.rbacService.getAssignableRoles(actor.userId, dto.roleIds);
+    const { role, overrides } = await this.rbacService.getNewUserAccess(
+      actor.userId,
+      dto.role,
+      dto.permissionNames,
+    );
     const passwordHash = await this.passwordHasher.hash(dto.password);
     try {
       const user = await this.usersRepository.create({
@@ -48,7 +54,8 @@ export class AdminUsersService {
         lastName: dto.lastName.trim(),
         email: normalizeEmail(dto.email),
         address: dto.address.trim(),
-        roles,
+        roles: [role],
+        permissionOverrides: overrides,
         ...toAuditFields(actor),
       });
       return createUserTransformer(user);
@@ -57,23 +64,38 @@ export class AdminUsersService {
     }
   }
 
-  async list(dto: ListUsersDto): Promise<UserListResponseDto> {
-    const { page, limit, status, role } = dto;
-    const { data, total } = await this.usersRepository.list({
-      page,
-      limit,
-      status,
-      roleCode: role,
-    });
-    return listUsersTransformer(data, { page, limit, total });
+  async listAssignablePermissions(actor: ActorContext): Promise<AssignablePermissionResponseDto[]> {
+    return listAssignablePermissionsTransformer(
+      await this.rbacService.listAssignablePermissions(actor.userId),
+    );
   }
 
-  async getById(id: string): Promise<UserResponseDto> {
-    const user = await this.usersRepository.findProfile(id);
+  async list(dto: ListUsersDto, actor: ActorContext): Promise<UserListResponseDto> {
+    const { pagination, status, role, search, type } = dto;
+    const { page, pageSize } = pagination;
+    const { data, total } = await this.usersRepository.list({
+      page,
+      pageSize,
+      status,
+      search,
+      roleCode: role,
+      isAdmin: type && type === 'admins',
+      // Admins manage each other from this list, and nobody manages themselves.
+      excludedId: type === 'admins' ? actor.userId : undefined,
+    });
+    return listUsersTransformer(data, { page, pageSize, total });
+  }
+
+  async getById(id: string): Promise<UserDetailsResponseDto> {
+    const [user, admin, permissions] = await Promise.all([
+      this.usersRepository.findProfile(id),
+      this.usersRepository.findAdmin(id),
+      this.rbacService.getPermissions(id),
+    ]);
     if (!user) {
       throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
     }
-    return getUserTransformer(user);
+    return getUserTransformer(user, { permissions, isAdmin: admin !== null });
   }
 
   async update(id: string, dto: UpdateUserDto, actor: ActorContext): Promise<UserResponseDto> {
@@ -152,34 +174,21 @@ export class AdminUsersService {
     dto: ReplaceUserPermissionsDto,
     actor: ActorContext,
   ): Promise<UserResponseDto> {
-    const target = await this.usersRepository.findPermissionTarget(id);
+    const target = await this.usersRepository.findProfile(id);
     if (!target) {
       throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
     }
+    // Also covers what the replacement takes away: it needs every permission the target holds.
     await this.rbacService.assertCanChangeAccess(actor.userId, id);
-    if (
-      target.roles.some(({ role }) => role.isSuperAdmin) &&
-      dto.permissions.some(({ effect }) => effect === PermissionEffect.DENY)
-    ) {
-      throw new ForbiddenException(ERROR_MESSAGES.USERS.SUPER_ADMIN_DENY);
+    if (target.roles.some(({ role }) => role.isSuperAdmin)) {
+      throw new ForbiddenException(ERROR_MESSAGES.USERS.SUPER_ADMIN_PERMISSIONS);
     }
-
-    const requestedNames = dto.permissions.map(({ permissionName }) => permissionName);
-    // Replacing also removes existing overrides, so those need the same authority.
-    const existingNames = target.permissionOverrides.map(({ permission }) => permission.name);
-    await this.rbacService.assertCanDelegatePermissions(actor.userId, [
-      ...new Set([...requestedNames, ...existingNames]),
-    ]);
-
-    const registered = await this.usersRepository.findPermissions(requestedNames);
-    const idByName = new Map(registered.map((permission) => [permission.name, permission.id]));
-    const permissions = dto.permissions.map(({ permissionName, effect }) => {
-      const permissionId = idByName.get(permissionName);
-      if (!permissionId) {
-        throw new NotFoundException(ERROR_MESSAGES.RBAC.PERMISSIONS_NOT_REGISTERED);
-      }
-      return { id: permissionId, name: permissionName, effect };
-    });
+    await this.rbacService.assertCanDelegatePermissions(actor.userId, dto.permissionNames);
+    const permissions = await this.rbacService.getPermissionOverrides(
+      actor.userId,
+      target.roles.map(({ role }) => role.id),
+      dto.permissionNames,
+    );
     const user = await this.usersRepository.replacePermissions({
       id,
       permissions,

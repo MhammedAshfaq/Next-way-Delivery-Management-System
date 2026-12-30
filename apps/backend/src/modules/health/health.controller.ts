@@ -8,7 +8,12 @@ import { HealthResponseDto } from "./dto/response/health-response.dto";
 @Controller("health")
 export class HealthController {
   @Get()
-  @ApiResult({ message: SUCCESS_MESSAGES.HEALTH.OK, type: HealthResponseDto })
+  @ApiResult({
+    summary: "Check that the API is running",
+    description: "Does not check the database or other services.",
+    message: SUCCESS_MESSAGES.HEALTH.OK,
+    type: HealthResponseDto,
+  })
   check(): HealthResponseDto {
     return { status: "ok" };
   }

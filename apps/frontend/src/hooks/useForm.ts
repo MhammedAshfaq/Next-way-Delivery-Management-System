@@ -27,7 +27,7 @@ export function useForm<Values extends { [Key in keyof Values]: string }>({
       name,
       value: values[name],
       error: errors[name],
-      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { value } = event.target;
         setValues((current) => ({ ...current, [name]: value }));
         setErrors((current) => ({ ...current, [name]: undefined }));
@@ -66,7 +66,10 @@ export function useForm<Values extends { [Key in keyof Values]: string }>({
 
 function focusFirstInvalidField(form: HTMLFormElement, errors: Record<string, unknown>): void {
   for (const element of form.elements) {
-    if (element instanceof HTMLInputElement && errors[element.name]) {
+    if (
+      (element instanceof HTMLInputElement || element instanceof HTMLSelectElement) &&
+      errors[element.name]
+    ) {
       element.focus();
       return;
     }

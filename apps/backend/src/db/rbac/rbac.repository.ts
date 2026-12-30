@@ -78,6 +78,39 @@ export class RbacRepository {
     });
   }
 
+  /** Everything that decides a user's permissions: active roles, and overrides of both kinds. */
+  findPermissionSources(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        roles: {
+          where: { role: { isActive: true } },
+          select: {
+            role: {
+              select: { permissions: { select: { permission: { select: { name: true } } } } },
+            },
+          },
+        },
+        permissionOverrides: {
+          select: { effect: true, permission: { select: { name: true } } },
+        },
+      },
+    });
+  }
+
+  findRoleByCode(code: string) {
+    return this.prisma.role.findUnique({
+      where: { code },
+      select: {
+        id: true,
+        code: true,
+        isActive: true,
+        isSuperAdmin: true,
+        permissions: { select: { permission: { select: { name: true } } } },
+      },
+    });
+  }
+
   listRoles() {
     return this.prisma.role.findMany({
       where: { isActive: true },

@@ -11,6 +11,8 @@ const permissions = [
   ['users:delete', 'Delete users.'],
   ['users:assign-role', 'Assign roles to users.'],
   ['users:assign-permission', 'Assign user permission overrides.'],
+  // In no role by default: a super-admin gives it to chosen sub-admins.
+  ['admins:create', 'Create sub-admins.'],
   ['roles:read', 'Read roles and permissions.'],
   ['roles:manage', 'Create roles and manage their permissions.'],
   ['agencies:create', 'Create agencies.'],

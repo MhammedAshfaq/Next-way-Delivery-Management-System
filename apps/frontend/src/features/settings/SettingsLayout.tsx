@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
+import { PageTabs } from '../../components/layout/PageTabs';
 import { ROUTES } from '../../config/routes';
 
 const SECTIONS = [
@@ -11,22 +12,9 @@ export function SettingsLayout() {
   return (
     <>
       <h1 className="text-3xl font-bold tracking-tight text-ink">Settings</h1>
-      <nav aria-label="Settings" className="mt-4 flex gap-6 border-b border-line">
-        {SECTIONS.map(({ to, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `-mb-px flex min-h-11 items-center border-b-3 px-1 text-sm font-semibold transition-colors ${
-                isActive ? 'border-signal text-ink' : 'border-transparent text-muted hover:text-ink'
-              }`
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="mt-8">
+      <PageTabs label="Settings" tabs={SECTIONS} />
+      {/* Forms are easier to fill in when they do not stretch across a wide screen. */}
+      <div className="mt-8 max-w-300">
         <Outlet />
       </div>
     </>

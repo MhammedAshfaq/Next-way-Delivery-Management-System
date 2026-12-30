@@ -2,6 +2,7 @@ import { applyDecorators, HttpCode, HttpStatus, SetMetadata, Type } from '@nestj
 import {
   ApiDefaultResponse,
   ApiExtraModels,
+  ApiOperation,
   ApiResponse,
   getSchemaPath,
 } from '@nestjs/swagger';
@@ -10,6 +11,10 @@ import { ErrorResponse } from './api-response';
 export const RESPONSE_MESSAGE = 'response_message';
 
 interface ApiResultOptions {
+  /** What the endpoint does, shown beside it in Swagger. */
+  summary: string;
+  /** Anything else a caller should know, shown in Swagger when the endpoint is opened. */
+  description?: string;
   message: string;
   /** Defaults to 200, including for POST. Use CREATED when a resource is created. */
   status?: HttpStatus;
@@ -18,8 +23,10 @@ interface ApiResultOptions {
   isArray?: boolean;
 }
 
-/** Sets the status code, message, and OpenAPI schema of a handler's success response. */
+/** Describes a handler in Swagger, and sets the status code and message of its success response. */
 export function ApiResult({
+  summary,
+  description,
   message,
   status = HttpStatus.OK,
   type,
@@ -28,6 +35,7 @@ export function ApiResult({
   return applyDecorators(
     HttpCode(status),
     SetMetadata(RESPONSE_MESSAGE, message),
+    ApiOperation({ summary, description }),
     ...(type ? [ApiExtraModels(type)] : []),
     ApiResponse({
       status,

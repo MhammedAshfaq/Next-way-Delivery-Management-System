@@ -24,6 +24,7 @@ import {
   SessionContext,
 } from "../../types/auth/request-context.types";
 import { AuditService } from "../audit/audit.service";
+import { RbacService } from "../rbac/rbac.service";
 import { accountLockedException } from "./account-locked.exception";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -56,6 +57,7 @@ export class AuthService {
     private readonly auditService: AuditService,
     private readonly mailerService: MailerService,
     private readonly passwordHasher: PasswordHasher,
+    private readonly rbacService: RbacService,
   ) {}
 
   async login(dto: LoginDto, client: ClientContext): Promise<TokenResponseDto> {
@@ -194,7 +196,10 @@ export class AuthService {
     if (!user) {
       throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
     }
-    return getCurrentUserTransformer(user);
+    return getCurrentUserTransformer(
+      user,
+      await this.rbacService.getPermissions(actor.userId),
+    );
   }
 
   async updateCurrentUser(
@@ -207,7 +212,10 @@ export class AuthService {
     if (!user) {
       throw new NotFoundException(ERROR_MESSAGES.USERS.NOT_FOUND);
     }
-    return updateCurrentUserTransformer(user);
+    return updateCurrentUserTransformer(
+      user,
+      await this.rbacService.getPermissions(actor.userId),
+    );
   }
 
   async changePassword(
